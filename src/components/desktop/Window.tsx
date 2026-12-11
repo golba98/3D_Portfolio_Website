@@ -9,6 +9,7 @@ import {
 import { motion } from 'framer-motion';
 import { getApp } from '../../apps/registry';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { isEditableTarget } from '../../lib/dom';
 import { MIN_WINDOW_SIZE, WORKSPACE_INSETS, useWindows } from '../../store/windows';
 import type { Bounds, DesktopWindow, SnapTarget } from '../../types/windows';
 import { AppFrameContext, type WindowFrame } from '../adw/frame';
@@ -22,6 +23,7 @@ const EDGES: readonly Edge[] = ['e', 's', 'w', 'se', 'sw'];
 
 /** How far the pointer must travel before a maximised or tiled window comes loose. */
 const PULL_OUT_DISTANCE = 8;
+const DRAG_THRESHOLD = 3;
 /** How close to a screen edge the pointer must be to snap. */
 const SNAP_EDGE = 4;
 
@@ -89,11 +91,15 @@ export function Window({ win }: WindowProps) {
     let origin = win.bounds;
     // A maximised or tiled window stays put until the pointer really moves.
     let loose = mode === 'normal';
+    let dragging = false;
     setInteracting(true);
 
     const onMove = (e: PointerEvent): void => {
+      const travelled = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+      if (!dragging && travelled < DRAG_THRESHOLD) return;
+      dragging = true;
       if (!loose) {
-        if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < PULL_OUT_DISTANCE) return;
+        if (travelled < PULL_OUT_DISTANCE) return;
         // Pull the window out from under the pointer, keeping the grab point
         // at the same fraction of its width, like GNOME.
         const rect = section.current?.getBoundingClientRect();
@@ -105,24 +111,25 @@ export function Window({ win }: WindowProps) {
       move(win.id, origin.x + e.clientX - start.x, origin.y + e.clientY - start.y);
       setSnapPreview(snapTargetAt(e.clientX, e.clientY));
     };
-    const onUp = (e: PointerEvent): void => {
+    const finish = (): void => {
       setInteracting(false);
-      if (loose) {
-        const target = snapTargetAt(e.clientX, e.clientY);
-        if (target) snap(win.id, target);
-      }
       setSnapPreview(null);
       handle.removeEventListener('pointermove', onMove);
       handle.removeEventListener('pointerup', onUp);
-      handle.removeEventListener('pointercancel', onUp);
+      handle.removeEventListener('pointercancel', finish);
+    };
+    const onUp = (): void => {
+      const target = useWindows.getState().snapPreview;
+      finish();
+      if (target) snap(win.id, target);
     };
     handle.addEventListener('pointermove', onMove);
     handle.addEventListener('pointerup', onUp);
-    handle.addEventListener('pointercancel', onUp);
+    handle.addEventListener('pointercancel', finish);
   };
 
   const openMenu = (event: ReactMouseEvent<HTMLElement>): void => {
-    if ((event.target as HTMLElement).closest('input, textarea')) return;
+    if ((event.target as HTMLElement).closest('input, textarea, a[href], button')) return;
     event.preventDefault();
     focus(win.id);
     setMenu({ x: event.clientX, y: event.clientY });
@@ -212,7 +219,7 @@ export function Window({ win }: WindowProps) {
       transition={{ duration, ease: [0.22, 1, 0.36, 1] }}
       onKeyDown={(event) => {
         if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {
-          if ((event.target as HTMLElement).closest('input, textarea, [contenteditable=true]')) return;
+          if (isEditableTarget(event.target)) return;
           event.preventDefault();
           const rect = event.currentTarget.getBoundingClientRect();
           setMenu({ x: rect.left + 16, y: rect.top + 32 });
@@ -225,7 +232,7 @@ export function Window({ win }: WindowProps) {
         <header
           className={styles.titlebar}
           onPointerDown={startDrag}
-          onDoubleClick={(e) => !(e.target as HTMLElement).closest('button') && toggleMaximize(win.id)}
+          onDoubleClick={(e) => !(e.target as HTMLElement).closest('button') && frame.toggleMaximize()}
           onContextMenu={openMenu}
         >
           <h2 className={styles.title}>{title}</h2>

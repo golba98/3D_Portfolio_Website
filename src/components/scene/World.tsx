@@ -26,7 +26,13 @@ export default function World() {
     return () => document.removeEventListener('visibilitychange', changed);
   }, []);
   const boardReady = useExperience((s) => s.boardReady);
-  const settled = phase === 'exploring' || (phase === 'viewing-board' && boardReady);
+  const shelfReady = useExperience((s) => s.shelfReady);
+  const poemReady = useExperience((s) => s.poemReady);
+  const settled =
+    phase === 'exploring' ||
+    (phase === 'viewing-board' && boardReady) ||
+    (phase === 'viewing-shelf' && shelfReady) ||
+    (phase === 'viewing-poem' && poemReady);
   const paused = phase === 'desktop';
   // Flying into the monitor ends on a frame that stays frozen behind the
   // desktop's crossfade, so render it at the display's full resolution,

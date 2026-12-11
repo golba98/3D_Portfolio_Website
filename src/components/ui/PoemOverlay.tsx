@@ -47,13 +47,6 @@ export function PoemOverlay() {
       role="dialog"
       aria-modal="true"
       aria-label={reading ? 'Handwritten poem' : 'A note on the bottom shelf'}
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape') return;
-        event.preventDefault();
-        event.stopPropagation();
-        if (reading) useExperience.getState().closePoem();
-        else useExperience.getState().leaveShelf();
-      }}
     >
       <button
         ref={close}

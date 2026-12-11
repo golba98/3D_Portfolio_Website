@@ -76,6 +76,7 @@ function save(strokes: BoardStroke[]): void {
 interface BoardDrawingState {
   strokes: BoardStroke[];
   current: BoardStroke | null;
+  cleared: BoardStroke[] | null;
   tool: BoardTool;
   keyboardCursor: BoardPoint;
   keyboardDrawing: boolean;
@@ -95,6 +96,7 @@ interface BoardDrawingState {
 export const useBoardDrawing = create<BoardDrawingState>()((set, get) => ({
   strokes: readSaved(),
   current: null,
+  cleared: null,
   tool: 'black',
   keyboardCursor: [0.5, 0.5],
   keyboardDrawing: false,
@@ -150,12 +152,16 @@ export const useBoardDrawing = create<BoardDrawingState>()((set, get) => ({
   },
   undo: () => {
     get().end();
-    const next = get().strokes.slice(0, -1);
-    set({ current: null, strokes: next, keyboardDrawing: false });
+    const { strokes, cleared } = get();
+    if (!strokes.length && !cleared) return;
+    const next = strokes.length ? strokes.slice(0, -1) : (cleared ?? []);
+    set({ current: null, strokes: next, cleared: strokes.length ? cleared : null, keyboardDrawing: false });
     save(next);
   },
   clear: () => {
-    set({ current: null, strokes: [], keyboardDrawing: false });
+    get().end();
+    const { strokes, cleared } = get();
+    set({ current: null, strokes: [], cleared: strokes.length ? strokes : cleared, keyboardDrawing: false });
     save([]);
   },
   moveKeyboard: (x, y) => {

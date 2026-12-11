@@ -12,7 +12,7 @@ export function Repositories() {
 
   return (
     <section className={`${ui.page} ${ui.narrow}`} aria-labelledby="repos-heading">
-      <h2 id="repos-heading" className={ui.groupTitle}>
+      <h2 tabIndex={-1} id="repos-heading" className={ui.groupTitle}>
         {reposSection.heading}
       </h2>
       <p className={ui.groupDescription} role="status">

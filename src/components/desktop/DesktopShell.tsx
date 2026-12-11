@@ -1,5 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { MONITOR_FOCUS } from '../../config/cameraPoses';
+import { isEditableTarget } from '../../lib/dom';
 import { useWindows } from '../../store/windows';
 import { Dock } from './Dock';
 import { FullscreenSupport } from './FullscreenSupport';
@@ -16,6 +17,7 @@ export function DesktopShell() {
   const fitToViewport = useWindows((s) => s.fitToViewport);
 
   useEffect(() => {
+    fitToViewport();
     window.addEventListener('resize', fitToViewport);
     return () => window.removeEventListener('resize', fitToViewport);
   }, [fitToViewport]);
@@ -30,26 +32,23 @@ export function DesktopShell() {
 
   useEffect(() => {
     let superAlone = false;
+    const interrupt = (): void => {
+      superAlone = false;
+    };
     const onDown = (event: KeyboardEvent): void => {
       superAlone = event.key === 'Meta' || event.key === 'OS';
       const state = useWindows.getState();
-      if (
-        event.defaultPrevented ||
-        (event.target instanceof HTMLElement &&
-          event.target.closest('input, textarea, [contenteditable=true], [role=textbox]'))
-      )
+      if (event.defaultPrevented) return;
+      const win = state.windows.find((w) => w.id === state.focusedId && w.mode !== 'minimized');
+      // Without browser fullscreen (refused, or not supported) Esc is the way out.
+      if (event.key === 'Escape' && win?.mode === 'fullscreen' && !document.fullscreenElement) {
+        state.toggleFullscreen(win.id);
         return;
+      }
+      if (isEditableTarget(event.target)) return;
       if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey && !state.overviewOpen) {
         event.preventDefault();
         setOverview(true);
-        return;
-      }
-      const win = state.windows.find((w) => w.id === state.focusedId && w.mode !== 'minimized');
-      if (!win) return;
-      // Without browser fullscreen (refused, or not supported) Esc is the way out.
-      if (event.key === 'Escape' && win.mode === 'fullscreen' && !document.fullscreenElement) {
-        state.toggleFullscreen(win.id);
-        return;
       }
     };
     const onUp = (event: KeyboardEvent): void => {
@@ -60,9 +59,17 @@ export function DesktopShell() {
     };
     window.addEventListener('keydown', onDown);
     window.addEventListener('keyup', onUp);
+    window.addEventListener('pointerdown', interrupt, true);
+    window.addEventListener('wheel', interrupt, { capture: true, passive: true });
+    window.addEventListener('blur', interrupt);
+    document.addEventListener('visibilitychange', interrupt);
     return () => {
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('keyup', onUp);
+      window.removeEventListener('pointerdown', interrupt, true);
+      window.removeEventListener('wheel', interrupt, { capture: true });
+      window.removeEventListener('blur', interrupt);
+      document.removeEventListener('visibilitychange', interrupt);
     };
   }, [setOverview]);
 

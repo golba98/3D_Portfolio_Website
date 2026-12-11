@@ -1,4 +1,5 @@
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from 'react';
+import { isEditableTarget } from '../../lib/dom';
 import { BOARD_COLORS, useBoardDrawing, type BoardTool } from '../../store/boardDrawing';
 import { useExperience } from '../../store/experience';
 import { Icon } from '../icons/Icon';
@@ -12,12 +13,25 @@ export function BoardToolbar() {
   const closeBoard = useExperience((s) => s.closeBoard);
   const tool = useBoardDrawing((s) => s.tool);
   const strokes = useBoardDrawing((s) => s.strokes.length + Number(s.current !== null));
+  const canUndo = useBoardDrawing((s) => s.strokes.length > 0 || s.current !== null || s.cleared !== null);
   const keyboardDrawing = useBoardDrawing((s) => s.keyboardDrawing);
   const setTool = useBoardDrawing((s) => s.setTool);
   const keyboardArea = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (phase === 'viewing-board' && boardReady) keyboardArea.current?.focus();
+  }, [phase, boardReady]);
+
+  useEffect(() => {
+    if (phase !== 'viewing-board' || !boardReady) return;
+    const onKey = (event: globalThis.KeyboardEvent): void => {
+      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+      if (event.key.toLowerCase() !== 'z' || isEditableTarget(event.target)) return;
+      event.preventDefault();
+      useBoardDrawing.getState().undo();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, [phase, boardReady]);
 
   if (phase !== 'viewing-board') return null;
@@ -76,7 +90,8 @@ export function BoardToolbar() {
           </button>
           <button
             type="button"
-            disabled={!boardReady || strokes === 0}
+            aria-keyshortcuts="Control+Z Meta+Z"
+            disabled={!boardReady || !canUndo}
             onClick={() => useBoardDrawing.getState().undo()}
           >
             Undo

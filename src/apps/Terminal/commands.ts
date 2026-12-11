@@ -16,7 +16,7 @@ import type { FsPath } from '../../types/filesystem';
 
 export type Tone = 'muted' | 'accent' | 'error' | 'success' | 'dir' | 'bold';
 
-export type Segment = string | { text: string; tone?: Tone; href?: string };
+export type Segment = string | { text: string; tone?: Tone; href?: string; download?: boolean };
 
 export type OutputLine = readonly Segment[];
 
@@ -42,6 +42,7 @@ export interface Command {
 
 const t = (text: string, tone?: Tone): Segment => ({ text, tone });
 const link = (text: string, href: string): Segment => ({ text, href });
+const downloadLink = (text: string, href: string): Segment => ({ text, href, download: true });
 const lines = (...rows: (string | OutputLine)[]): OutputLine[] =>
   rows.map((row) => (typeof row === 'string' ? [row] : row));
 const error = (message: string): OutputLine[] => [[t(message, 'error')]];
@@ -71,7 +72,7 @@ export const COMMANDS: Record<string, Command> = {
           t(cmd.summary, 'muted'),
         ]),
       [''],
-      [t('Tab completes, ↑/↓ browse history, Ctrl+L clears.', 'muted')],
+      [t('Tab completes, ↑/↓ browse history, Ctrl+L clears, Esc leaves the prompt.', 'muted')],
     ],
   },
 
@@ -126,7 +127,7 @@ export const COMMANDS: Record<string, Command> = {
     run: () => [
       [t('Email   ', 'muted'), link(profile.email, `mailto:${profile.email}`)],
       [t('GitHub  ', 'muted'), link(profile.github, profile.github)],
-      [t('CV      ', 'muted'), link('Resume.pdf', profile.resumeUrl)],
+      [t('CV      ', 'muted'), downloadLink('Resume.pdf', profile.resumeUrl)],
     ],
   },
 
@@ -233,7 +234,7 @@ export const COMMANDS: Record<string, Command> = {
       }
       if (node.kind === 'file' && node.href) return [[t('Open: ', 'muted'), link(node.href, node.href)]];
       if (node.kind === 'dir') {
-        ctx.openApp('files', resolvePath(ctx.cwd, target).join('/'));
+        ctx.openApp('files', `/${resolvePath(ctx.cwd, target).join('/')}`);
         return [[t(`Opening ${formatPath(resolvePath(ctx.cwd, target))} in Files…`, 'muted')]];
       }
       return error(`open: ${target}: nothing to open it with — try cat`);

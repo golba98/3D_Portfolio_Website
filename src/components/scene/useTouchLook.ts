@@ -155,6 +155,8 @@ export function useTouchLook(active: boolean): void {
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
       look.dragging = false;
+      look.dragged = false;
+      look.velocity = 0;
     };
   }, [active, gl, getThree]);
 }

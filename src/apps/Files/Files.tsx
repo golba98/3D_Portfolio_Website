@@ -25,9 +25,11 @@ function iconFor(node: FsNode): string {
   return node.binary ? '/icons/files/x-office-document.svg' : '/icons/files/text-x-generic.svg';
 }
 
-/** A folder's name as a back button shows it: its last segment, or "Home". */
+const ROOT_NAME = 'Computer';
+
+/** A folder's name as a back button shows it: its last segment, "Home", or "Computer" for the root. */
 function folderName(path: FsPath): string {
-  return isSamePath(path, HOME_PATH) ? 'Home' : (path[path.length - 1] ?? 'Back');
+  return isSamePath(path, HOME_PATH) ? 'Home' : (path[path.length - 1] ?? ROOT_NAME);
 }
 
 /** Files deep links arrive as "home/jordan/Projects". */
@@ -92,11 +94,14 @@ export default function Files({ arg, openApp }: AppProps) {
     else setPreview(child);
   };
 
-  // Breadcrumbs start at Home; anything above it isn't interesting here.
-  const crumbs = path.slice(HOME_PATH.length - 1).map((name, i) => ({
-    name: i === 0 ? 'Home' : name,
-    path: path.slice(0, HOME_PATH.length + i),
-  }));
+  // Breadcrumbs start at Home, or at the root outside it.
+  const underHome = isSamePath(path.slice(0, HOME_PATH.length), HOME_PATH);
+  const crumbs = underHome
+    ? path.slice(HOME_PATH.length - 1).map((name, i) => ({
+        name: i === 0 ? 'Home' : name,
+        path: path.slice(0, HOME_PATH.length + i),
+      }))
+    : ['', ...path].map((name, i) => ({ name: i === 0 ? ROOT_NAME : name, path: path.slice(0, i) }));
 
   const pathBar = (
     <nav className={styles.pathBar} aria-label={`Location: ${formatPath(path)}`}>
@@ -113,7 +118,7 @@ export default function Files({ arg, openApp }: AppProps) {
             aria-current={i === crumbs.length - 1 ? 'location' : undefined}
             onClick={() => navigate(crumb.path)}
           >
-            {i === 0 && <Icon name="home" size={14} strokeWidth={2} />}
+            {i === 0 && underHome && <Icon name="home" size={14} strokeWidth={2} />}
             {crumb.name}
           </button>
         </span>

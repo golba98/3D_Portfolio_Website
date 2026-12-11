@@ -74,7 +74,8 @@
   text-align: left;
 }
 
-.result:active {
+.result:active,
+.result[data-best] {
   background: var(--desk-hover);
 }
 

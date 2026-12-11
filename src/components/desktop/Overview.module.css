@@ -64,8 +64,14 @@
 }
 
 .app:hover,
-.app:focus-visible {
+.app:focus-visible,
+.app[data-best] {
   background: rgb(255 255 255 / 0.08);
+}
+
+.overview[data-over-fullscreen] {
+  inset: 0;
+  z-index: 2100;
 }
 
 .title {

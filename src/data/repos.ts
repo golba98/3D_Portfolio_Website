@@ -12,11 +12,17 @@ export const reposSection = {
 
 /** Anonymous GitHub API inventory, 2026-11-18: public, owned, non-fork only. */
 export const repos: readonly Repo[] = [
-  ...projects.map((project) => ({
-    name: project.github!.split('/').at(-1)!,
-    url: project.github!,
-    description: project.summary,
-  })),
+  ...projects.flatMap((project) =>
+    project.github
+      ? [
+          {
+            name: project.github.split('/').at(-1) ?? project.github,
+            url: project.github,
+            description: project.summary,
+          },
+        ]
+      : [],
+  ),
   {
     name: 'IT_Pixel_Forger',
     description:

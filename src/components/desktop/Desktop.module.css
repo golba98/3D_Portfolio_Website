@@ -14,6 +14,10 @@
   background: #000;
 }
 
+.phoneFill {
+  display: contents;
+}
+
 .phoneFrame {
   height: var(--phone-frame-height);
   aspect-ratio: var(--phone-aspect);

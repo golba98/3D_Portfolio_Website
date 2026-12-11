@@ -5,9 +5,11 @@ import styles from './ProjectSearchResults.module.css';
 export function ProjectSearchResults({
   projects,
   onOpen,
+  best,
 }: {
   projects: readonly Project[];
   onOpen: (id: string) => void;
+  best?: string;
 }) {
   if (!projects.length) return null;
   return (
@@ -16,7 +18,12 @@ export function ProjectSearchResults({
       <ul className={styles.results}>
         {projects.map((project) => (
           <li key={project.id}>
-            <button type="button" className={styles.result} onClick={() => onOpen(project.id)}>
+            <button
+              type="button"
+              className={styles.result}
+              data-best={project.id === best || undefined}
+              onClick={() => onOpen(project.id)}
+            >
               <span className={styles.icon}>
                 <Icon name="folder-code" size={24} />
               </span>

@@ -73,7 +73,7 @@ const projectsDir = dir('Projects', [
         p.proof,
         '',
         `Stack: ${p.technologies.join(', ')}`,
-        `Source: ${p.github}`,
+        ...(p.github ? [`Source: ${p.github}`] : []),
         ...(p.npm ? [`npm: ${p.npm.install}`] : []),
       ].join('\n'),
       { opens: { app: 'projects', arg: p.id } },
