@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { fetchPublicRepos, mergeGithubRepos, parseGithubRepos } from '../../src/lib/githubRepos';
+import { fetchPublicRepos, mergeGithubRepos, parseGithubRepos, withTimeout } from '../../src/lib/githubRepos';
 
 const apiRepo = (name: string) => ({
   name,
@@ -25,4 +25,25 @@ it('fetches every page and rejects partial failures', async () => {
     .mockResolvedValueOnce({ ok: true, json: async () => Array.from({ length: 100 }, (_, i) => apiRepo(`repo${i}`)) })
     .mockResolvedValueOnce({ ok: false, status: 403 });
   await expect(fetchPublicRepos(new AbortController().signal)).rejects.toThrow('403');
+});
+
+it('times out and follows the caller without AbortSignal.any (Safari before 17.4)', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('AbortSignal', {});
+  try {
+    const caller = new AbortController();
+    const followed = withTimeout(caller.signal, 1000);
+    expect(followed.aborted).toBe(false);
+    caller.abort('closed');
+    expect(followed.reason).toBe('closed');
+
+    const timed = withTimeout(new AbortController().signal, 1000);
+    vi.advanceTimersByTime(999);
+    expect(timed.aborted).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect((timed.reason as DOMException).name).toBe('TimeoutError');
+  } finally {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
 });

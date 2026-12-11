@@ -104,10 +104,24 @@ export function mergeGithubRepos(api: GithubApiRepo[]): Repo[] {
   return [...known, ...extra];
 }
 
+export function withTimeout(signal: AbortSignal, ms: number): AbortSignal {
+  if ('any' in AbortSignal && 'timeout' in AbortSignal) return AbortSignal.any([signal, AbortSignal.timeout(ms)]);
+  // Safari before 17.4 has no AbortSignal.any.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new DOMException('The request timed out.', 'TimeoutError')), ms);
+  const follow = (): void => {
+    clearTimeout(timer);
+    controller.abort(signal.reason);
+  };
+  if (signal.aborted) follow();
+  else signal.addEventListener('abort', follow, { once: true });
+  return controller.signal;
+}
+
 /** Fetch every page before publishing or caching a complete inventory. */
 export async function fetchPublicRepos(signal: AbortSignal): Promise<GithubApiRepo[]> {
   const all: GithubApiRepo[] = [];
-  const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(10000)]);
+  const requestSignal = withTimeout(signal, 10000);
   for (let page = 1; ; page++) {
     const response = await fetch(
       `https://api.github.com/users/${profile.githubUsername}/repos?per_page=100&type=owner&sort=pushed&page=${page}`,

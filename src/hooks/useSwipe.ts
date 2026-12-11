@@ -15,6 +15,7 @@ interface SwipeHandlers {
   onPointerMove: (event: PointerEvent<HTMLElement>) => void;
   onPointerUp: (event: PointerEvent<HTMLElement>) => void;
   onPointerCancel: (event: PointerEvent<HTMLElement>) => void;
+  onLostPointerCapture: (event: PointerEvent<HTMLElement>) => void;
 }
 
 /** Movement before a gesture commits to an axis. */
@@ -51,10 +52,14 @@ export function useSwipe(options: SwipeOptions): SwipeHandlers {
       if (track.current?.locked) latest.current.onCancel?.();
       track.current = null;
     };
+    const cancelFor = (event: PointerEvent<HTMLElement>): void => {
+      if (track.current?.id === event.pointerId) cancel();
+    };
 
     return {
       onPointerDown: (event) => {
         if (event.pointerType === 'mouse' && event.button !== 0) return;
+        if (track.current && track.current.id !== event.pointerId) return;
         track.current = {
           id: event.pointerId,
           x: event.clientX,
@@ -67,6 +72,11 @@ export function useSwipe(options: SwipeOptions): SwipeHandlers {
       onPointerMove: (event) => {
         const start = track.current;
         if (!start || start.id !== event.pointerId) return;
+        // No buttons down: the release happened outside the element.
+        if (event.buttons === 0) {
+          cancel();
+          return;
+        }
         const offset = along(event, start);
         if (!start.locked) {
           if (Math.abs(across(event, start)) > SLOP && Math.abs(across(event, start)) > Math.abs(offset)) {
@@ -84,13 +94,15 @@ export function useSwipe(options: SwipeOptions): SwipeHandlers {
       },
       onPointerUp: (event) => {
         const start = track.current;
+        if (!start || start.id !== event.pointerId) return;
         track.current = null;
-        if (!start || start.id !== event.pointerId || !start.locked) return;
+        if (!start.locked) return;
         // A finger that stopped before lifting has no fling left in it.
         const velocity = event.timeStamp - start.last.t > 80 ? 0 : start.velocity;
         latest.current.onEnd(along(event, start), velocity);
       },
-      onPointerCancel: cancel,
+      onPointerCancel: cancelFor,
+      onLostPointerCapture: cancelFor,
     };
   }, []);
 }

@@ -8,6 +8,7 @@ import { POEM } from '../../data/poem';
 export function usePoemTextures() {
   const maxAnisotropy = useThree((s) => s.gl.capabilities.getMaxAnisotropy());
   const maxTextureSize = useThree((s) => s.gl.capabilities.maxTextureSize);
+  const invalidate = useThree((s) => s.invalidate);
   const textures = useMemo(() => {
     const makeTexture = () => {
       const canvas = document.createElement('canvas');
@@ -77,7 +78,9 @@ export function usePoemTextures() {
     void document.fonts
       .load(`400 48px ${POEM_PAPER.fontFamily}`)
       .then(() => {
-        if (!cancelled) draw();
+        if (cancelled) return;
+        draw();
+        invalidate();
       })
       .catch(() => undefined);
     return () => {
@@ -85,7 +88,7 @@ export function usePoemTextures() {
       textures.blank.dispose();
       textures.written.dispose();
     };
-  }, [textures]);
+  }, [textures, invalidate]);
 
   return textures;
 }

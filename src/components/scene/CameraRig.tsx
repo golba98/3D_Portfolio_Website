@@ -25,6 +25,7 @@ import { clamp, easeInOutCubic, lerp } from '../../lib/math';
 import { clampLook, look, nearestStop, resetLook, useLookStops, type LookStops } from '../../lib/touchLook';
 import { useExperience } from '../../store/experience';
 import { useSceneLayout } from '../../store/sceneLayout';
+import { frameStep } from './frameStep';
 import { usePointerParallax } from './usePointerParallax';
 import { useTouchLook } from './useTouchLook';
 
@@ -137,6 +138,7 @@ export function CameraRig() {
   const heldPose = useRef(debugFlags.heldPose());
   const introElapsed = useRef(0);
   const previousPhase = useRef(phase);
+  const cameraMoving = useRef(false);
 
   useEffect(() => {
     const { finishIntro, arriveAtMonitor, boardArrived, shelfArrived } = useExperience.getState();
@@ -243,7 +245,9 @@ export function CameraRig() {
     invalidate();
   }, [phase, reducedMotion]); // eslint-disable-line react-hooks/exhaustive-deps -- aspectNow reads live state
 
-  useFrame((three, delta) => {
+  useFrame((three, frameDelta) => {
+    const delta = frameStep(frameDelta, three.frameloop, !cameraMoving.current);
+    cameraMoving.current = false;
     const aspect = three.size.height > 0 ? three.size.width / three.size.height : 16 / 9;
     const current = state.current;
     const active = tween.current;
@@ -276,7 +280,10 @@ export function CameraRig() {
       );
       if (progress >= 1) useExperience.getState().finishIntro();
     } else if (active) {
-      if (currentPhase === 'exploring') three.invalidate();
+      if (currentPhase === 'exploring') {
+        cameraMoving.current = true;
+        three.invalidate();
+      }
       active.elapsed += delta;
       const progress = clamp((active.elapsed - active.delay) / active.duration, 0, 1);
       blendLinear(active.from, active.to(aspect), easeInOutCubic(progress), current);
@@ -312,7 +319,10 @@ export function CameraRig() {
       // Rights the camera after coming back up from the phone.
       const tilting = easing.damp3(current.up, goal.current.up, smooth, delta);
       current.up.normalize();
-      if (moving || turning || zooming || tilting || look.velocity !== 0) three.invalidate();
+      if (moving || turning || zooming || tilting || look.velocity !== 0) {
+        cameraMoving.current = true;
+        three.invalidate();
+      }
     } else if (currentPhase === 'desktop') {
       const focus = focusPose(entryRef.current, aspect);
       if (focus) setCameraState(current, focus);

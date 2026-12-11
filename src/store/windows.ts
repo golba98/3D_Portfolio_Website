@@ -1,4 +1,4 @@
-import { desktopHash, writeRoute } from '../app/desktopRoute';
+import { desktopHash, returnTo, writeRoute } from '../app/desktopRoute';
 import { create } from 'zustand';
 import { getApp } from '../apps/registry';
 import { clamp } from '../lib/math';
@@ -79,7 +79,9 @@ export const useWindows = create<WindowsState>()((set, get) => {
 
   const syncFocus = (replace: boolean): void => {
     const { focusedId, windows } = get();
-    writeRoute(desktopHash(focusedId, windows.find((w) => w.id === focusedId)?.arg), replace);
+    const hash = desktopHash(focusedId, windows.find((w) => w.id === focusedId)?.arg);
+    if (replace) returnTo(hash, true);
+    else writeRoute(hash);
   };
 
   const raise = (id: AppId, replace = true): void => {
@@ -135,7 +137,7 @@ export const useWindows = create<WindowsState>()((set, get) => {
     },
 
     focus: (id) => {
-      if (get().focusedId === id) return;
+      if (get().focusedId === id || !get().windows.some((w) => w.id === id)) return;
       raise(id);
     },
 

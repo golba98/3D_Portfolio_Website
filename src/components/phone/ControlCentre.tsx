@@ -71,9 +71,6 @@ export function ControlCentre() {
         exit={{ y: reducedMotion ? 0 : -24, scale: reducedMotion ? 1 : 0.96 }}
         transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
         style={drag ? { translate: `0 ${drag}px` } : undefined}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') close();
-        }}
         onPointerDown={(event) => {
           if (event.target === event.currentTarget) close();
         }}

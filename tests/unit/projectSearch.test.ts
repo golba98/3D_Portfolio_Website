@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { projects } from '../../src/data/projects';
 import { searchProjects } from '../../src/lib/projectSearch';
-import { searchPortfolio } from '../../src/lib/portfolioSearch';
+import { searchPortfolio, searchTargetTitle } from '../../src/lib/portfolioSearch';
 
 describe('project discovery', () => {
   it('matches words across capabilities and technologies regardless of case or whitespace', () => {
@@ -21,6 +21,24 @@ describe('project discovery', () => {
     expect(searchPortfolio('  ').projects).toEqual([]);
     expect(searchPortfolio('terminal').apps.map((app) => app.id)).toContain('terminal');
     expect(searchPortfolio('SyncroEdit').projects.map((project) => project.id)).toEqual(['syncroedit']);
-    expect(searchPortfolio('no-such-thing')).toEqual({ apps: [], projects: [] });
+    expect(searchPortfolio('no-such-thing')).toEqual({ apps: [], projects: [], best: null });
+  });
+
+  it('opens the app a query names on Enter, before projects that merely mention it', () => {
+    expect(searchPortfolio('terminal').best).toEqual({ kind: 'app', id: 'terminal' });
+    expect(searchPortfolio('  Term ').best).toEqual({ kind: 'app', id: 'terminal' });
+    expect(searchPortfolio('files').best).toEqual({ kind: 'app', id: 'files' });
+    expect(searchPortfolio('system').best).toEqual({ kind: 'app', id: 'system' });
+    expect(searchPortfolio('SyncroEdit').best).toEqual({ kind: 'project', id: 'syncroedit' });
+    expect(searchPortfolio('rust debugger').best).toEqual({ kind: 'project', id: 'hp-prime-emulator' });
+    expect(searchPortfolio('').best).toBeNull();
+    expect(searchPortfolio('no-such-thing').best).toBeNull();
+  });
+
+  it('names what Enter opens', () => {
+    expect(searchTargetTitle({ kind: 'app', id: 'system' })).toBe('System Info');
+    expect(searchTargetTitle({ kind: 'project', id: 'syncroedit' })).toBe(
+      projects.find((project) => project.id === 'syncroedit')?.title,
+    );
   });
 });

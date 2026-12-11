@@ -29,7 +29,8 @@
   text-align: left;
 }
 .result:hover,
-.result:focus-visible {
+.result:focus-visible,
+.result[data-best] {
   background: rgb(255 255 255 / 0.08);
 }
 .icon {

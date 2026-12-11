@@ -10,6 +10,7 @@ import { paperPosition, paperWorldSize } from '../../lib/poemPaper';
 import { isTap } from '../../lib/touchLook';
 import { useExperience } from '../../store/experience';
 import { useSceneLayout } from '../../store/sceneLayout';
+import { frameStep } from './frameStep';
 import { usePoemTextures } from './usePoemTextures';
 
 const FLAT_ROTATION = new Quaternion().setFromEuler(new Euler(-Math.PI / 2, 0, -0.025));
@@ -31,6 +32,7 @@ export function ShelfInteraction() {
   const paper = useRef<Group>(null);
   const progress = useRef(0);
   const tween = useRef({ from: 0, to: 0, elapsed: 0 });
+  const paperMoving = useRef(false);
   const reducedMotion = useReducedMotion();
   const textures = usePoemTextures();
   const gestureBlocked = useRef(false);
@@ -97,10 +99,10 @@ export function ShelfInteraction() {
     };
   }, [shelf]);
 
-  useFrame(({ camera, size }, delta) => {
+  useFrame(({ camera, size, frameloop, invalidate }, frameDelta) => {
     if (!paper.current || !placement) return;
     const active = tween.current;
-    active.elapsed += delta;
+    active.elapsed += frameStep(frameDelta, frameloop, !paperMoving.current);
     const t = reducedMotion ? 1 : clamp(active.elapsed / TIMINGS.poemMove, 0, 1);
     progress.current = lerp(active.from, active.to, easeInOutCubic(t));
     const p = progress.current;
@@ -109,6 +111,8 @@ export function ShelfInteraction() {
     paper.current.quaternion.slerpQuaternions(FLAT_ROTATION, camera.quaternion, p);
     const scale = paperWorldSize(size.width, size.height, camera instanceof PerspectiveCamera ? camera.fov : 40);
     paper.current.scale.lerpVectors(UNIT_SCALE, scale, p);
+    paperMoving.current = t < 1 && active.from !== active.to;
+    if (paperMoving.current) invalidate();
     if (t === 1 && active.to === 1 && !useExperience.getState().poemReady) {
       useExperience.getState().poemArrived();
     }

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { getApp } from '../../apps/registry';
-import { searchPortfolio } from '../../lib/portfolioSearch';
+import { searchPortfolio, searchTargetTitle, type SearchTarget } from '../../lib/portfolioSearch';
 import { ProjectSearchResults } from '../shell/ProjectSearchResults';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -21,17 +21,23 @@ function OverviewPanel() {
   const panel = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
   const windows = useWindows((s) => s.windows);
+  const overFullscreen = windows.some((w) => w.mode === 'fullscreen');
   const { open: openApp, setOverview } = useWindows.getState();
   useFocusTrap(panel, true);
 
-  const { apps: results, projects } = searchPortfolio(query);
+  const { apps: results, projects, best } = searchPortfolio(query);
 
   const close = (): void => setOverview(false);
+  const launch = (target: SearchTarget): void => {
+    if (target.kind === 'project') openApp('projects', target.id);
+    else openApp(target.id);
+  };
 
   return (
     <motion.div
       ref={panel}
       className={styles.overview}
+      data-over-fullscreen={overFullscreen || undefined}
       role="dialog"
       aria-modal="true"
       aria-label="Activities"
@@ -60,11 +66,7 @@ function OverviewPanel() {
           data-initial-focus
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
-            const first = results[0];
-            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-              if (projects[0]) openApp('projects', projects[0].id);
-              else if (first) openApp(first.id);
-            }
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing && best) launch(best);
           }}
         />
       </div>
@@ -85,7 +87,11 @@ function OverviewPanel() {
           </div>
         </section>
       )}
-      <ProjectSearchResults projects={projects} onOpen={(id) => openApp('projects', id)} />
+      <ProjectSearchResults
+        projects={projects}
+        best={best?.kind === 'project' ? best.id : undefined}
+        onOpen={(id) => openApp('projects', id)}
+      />
       {results.length > 0 ? (
         <ul className={styles.grid} aria-label="Apps">
           {results.map((app, index) => (
@@ -98,6 +104,7 @@ function OverviewPanel() {
               <button
                 type="button"
                 className={styles.app}
+                data-best={(best?.kind === 'app' && best.id === app.id) || undefined}
                 aria-description={app.description}
                 title={app.description}
                 onClick={() => openApp(app.id)}
@@ -113,7 +120,9 @@ function OverviewPanel() {
           No apps or projects match “{query}”.
         </p>
       ) : null}
-      <p className={styles.hint}>Super or / opens Activities · Esc returns to the desktop</p>
+      <p className={styles.hint}>
+        {best ? `Enter opens ${searchTargetTitle(best)}` : 'Super or / opens Activities'} · Esc returns to the desktop
+      </p>
     </motion.div>
   );
 }

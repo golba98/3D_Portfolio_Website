@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { canStepBackTo } from '../../app/desktopRoute';
 import { findProject, projects, projectsSection } from '../../data/projects';
 import { HeaderLink } from '../../components/adw/HeaderBar';
 import { SplitView } from '../../components/adw/SplitView';
@@ -46,24 +47,29 @@ export default function Projects({ arg, openApp }: AppProps) {
   const catalogTop = useRef(0);
   const sidebarRef = useRef<HTMLElement>(null);
   const sidebarCatalog = collapsed ? sidebarRef : contentRef;
+  // A ref, so crossing the split width doesn't re-run the effect below.
+  const collapsedNow = useRef(collapsed);
+  useLayoutEffect(() => {
+    collapsedNow.current = collapsed;
+  }, [collapsed]);
   useLayoutEffect(() => {
     if (shown) {
       lastProject.current = shown;
       contentRef.current?.scrollTo(0, 0);
       contentRef.current?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
     } else if (lastProject.current) {
-      sidebarCatalog.current?.scrollTo(0, catalogTop.current);
+      (collapsedNow.current ? sidebarRef : contentRef).current?.scrollTo(0, catalogTop.current);
       const card = root.current?.querySelector<HTMLElement>(`[data-project-id="${CSS.escape(lastProject.current)}"]`);
       (card ?? root.current?.querySelector('input'))?.focus({ preventScroll: true });
       lastProject.current = null;
     }
-  }, [shown, sidebarCatalog]);
+  }, [shown]);
   const select = (next: Selection): void => {
     if (!shown) catalogTop.current = sidebarCatalog.current?.scrollTop ?? 0;
     openApp('projects', next);
   };
   const browse = (): void => {
-    if (history.state?.previousHash === '#/desktop/projects' && shown) history.back();
+    if (canStepBackTo('#/desktop/projects') && shown) history.back();
     else openApp('projects', '');
   };
 

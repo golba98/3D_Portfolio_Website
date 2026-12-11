@@ -51,14 +51,15 @@ function Line({ line }: { line: OutputLine }) {
       {line.map((segment, i) => {
         if (typeof segment === 'string') return <span key={i}>{segment}</span>;
         if (segment.href) {
-          const external = /^https?:/.test(segment.href);
+          const newTab = !segment.download && !/^(#|mailto:)/.test(segment.href);
           return (
             <a
               key={i}
               className={styles.link}
               href={segment.href}
-              target={external ? '_blank' : undefined}
-              rel={external ? 'noreferrer' : undefined}
+              download={segment.download || undefined}
+              target={newTab ? '_blank' : undefined}
+              rel={newTab ? 'noreferrer' : undefined}
             >
               {segment.text}
             </a>
@@ -186,6 +187,9 @@ export default function Terminal({ openApp, setTitle }: AppProps) {
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (event.nativeEvent.isComposing) return;
+    const field = event.currentTarget;
+    const plain = !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
     if (event.key === 'Enter') {
       event.preventDefault();
       submit(input);
@@ -195,13 +199,20 @@ export default function Terminal({ openApp, setTitle }: AppProps) {
     } else if (event.key === 'ArrowDown') {
       event.preventDefault();
       historyStep(1);
-    } else if (event.key === 'Tab') {
+    } else if (event.key === 'Tab' && plain && input) {
       event.preventDefault();
       completeInput();
+    } else if (event.key === 'Escape') {
+      field.blur();
     } else if (event.key === 'l' && event.ctrlKey) {
       event.preventDefault();
       clearScreen();
-    } else if (event.key === 'c' && event.ctrlKey && !window.getSelection()?.toString()) {
+    } else if (
+      event.key === 'c' &&
+      event.ctrlKey &&
+      field.selectionStart === field.selectionEnd &&
+      !window.getSelection()?.toString()
+    ) {
       event.preventDefault();
       append(makeEntries('input', [[`${input}^C`]], cwd, status));
       setInput('');
@@ -216,7 +227,7 @@ export default function Terminal({ openApp, setTitle }: AppProps) {
       className={styles.terminal}
       data-touch={touch}
       onClick={() => {
-        if (!touch && !window.getSelection()?.toString()) inputRef.current?.focus();
+        if (!touch && !window.getSelection()?.toString()) inputRef.current?.focus({ preventScroll: true });
       }}
     >
       <div className={styles.log} role="log" aria-live="polite" aria-label="Terminal output">

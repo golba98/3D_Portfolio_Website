@@ -8,6 +8,7 @@ beforeEach(() => {
   board.setState({
     strokes: [],
     current: null,
+    cleared: null,
     tool: 'black',
     keyboardCursor: [0.5, 0.5],
     keyboardDrawing: false,
@@ -123,4 +124,51 @@ it('preserves every sampled corner in long paths instead of repeatedly decimatin
   expect(segments).toHaveLength(3);
   const restored = segments.flatMap((segment, i) => (i ? segment.slice(1) : segment));
   expect(restored).toEqual(points);
+});
+
+it('lets Undo bring back a cleared board, once, and saves it again', () => {
+  const drawing = board.getState();
+  const stroke = (x: number): void => {
+    drawing.begin([x, 0.5]);
+    drawing.extend([x, 0.6]);
+    drawing.end();
+  };
+  stroke(0.1);
+  stroke(0.2);
+  const before = board.getState().strokes;
+
+  drawing.clear();
+  expect(board.getState().strokes).toEqual([]);
+  stroke(0.3);
+  drawing.undo();
+  expect(board.getState().strokes).toEqual([]);
+  drawing.undo();
+  expect(board.getState().strokes).toEqual(before);
+  expect(board.getState().cleared).toBeNull();
+  expect(localStorage.setItem).toHaveBeenLastCalledWith('jordan-whiteboard-v2', JSON.stringify(before));
+
+  drawing.undo();
+  drawing.undo();
+  drawing.undo();
+  expect(board.getState().strokes).toEqual([]);
+});
+
+it('keeps a stroke in progress when clearing, so Undo restores it too', () => {
+  const drawing = board.getState();
+  drawing.begin([0.4, 0.4]);
+  drawing.extend([0.5, 0.5]);
+  drawing.clear();
+  expect(board.getState().current).toBeNull();
+  drawing.undo();
+  expect(board.getState().strokes).toEqual([
+    {
+      tool: 'black',
+      segments: [
+        [
+          [0.4, 0.4],
+          [0.5, 0.5],
+        ],
+      ],
+    },
+  ]);
 });

@@ -11,16 +11,20 @@ export function WorldOverlay() {
   const phase = useExperience((s) => s.phase);
   const skipIntro = useExperience((s) => s.skipIntro);
   const closeBoard = useExperience((s) => s.closeBoard);
+  const leaveShelf = useExperience((s) => s.leaveShelf);
+  const closePoem = useExperience((s) => s.closePoem);
   const touch = useMediaQuery('(pointer: coarse)');
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || event.repeat || event.defaultPrevented) return;
       if (phase === 'intro') skipIntro();
       if (phase === 'viewing-board') closeBoard();
+      if (phase === 'viewing-shelf') leaveShelf();
+      if (phase === 'viewing-poem') closePoem();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [phase, skipIntro, closeBoard]);
+  }, [phase, skipIntro, closeBoard, leaveShelf, closePoem]);
 
   return (
     <div className={styles.overlay} data-phase={phase}>

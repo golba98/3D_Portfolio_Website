@@ -1,4 +1,4 @@
-import { desktopHash, writeRoute } from '../../app/desktopRoute';
+import { desktopHash, returnTo, writeRoute } from '../../app/desktopRoute';
 import { create } from 'zustand';
 import type { AppId } from '../../types/apps';
 
@@ -71,7 +71,7 @@ export const usePhone = create<PhoneState>()((set, get) => ({
   home: () => {
     if (get().active === null && get().overlay === 'none') return;
     set({ active: null, overlay: 'none' });
-    writeRoute(desktopHash());
+    returnTo(desktopHash(), false);
   },
 
   close: (id) => {
@@ -80,7 +80,7 @@ export const usePhone = create<PhoneState>()((set, get) => ({
       running: state.running.filter((app) => app.id !== id),
       active: state.active === id ? null : state.active,
     }));
-    if (get().active === null) writeRoute(desktopHash(), true);
+    if (get().active === null) returnTo(desktopHash(), true);
   },
 
   setOverlay: (overlay) => set({ overlay }),

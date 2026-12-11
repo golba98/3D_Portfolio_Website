@@ -19,7 +19,7 @@ export function SearchSheet() {
   const setOverlay = usePhone((s) => s.setOverlay);
   useFocusTrap(sheet, true);
 
-  const { apps: results, projects } = searchPortfolio(query);
+  const { apps: results, projects, best } = searchPortfolio(query);
 
   const close = (): void => setOverlay('none');
 
@@ -54,12 +54,10 @@ export function SearchSheet() {
             data-initial-focus
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
-              const first = results[0];
-              if (event.key === 'Enter' && !event.nativeEvent.isComposing && (projects[0] || first)) {
-                event.currentTarget.blur();
-                if (projects[0]) open('projects', projects[0].id);
-                else if (first) open(first.id);
-              }
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing || !best) return;
+              event.currentTarget.blur();
+              if (best.kind === 'project') open('projects', best.id);
+              else open(best.id);
             }}
           />
         </label>
@@ -69,7 +67,11 @@ export function SearchSheet() {
       </div>
 
       <div className={styles.scrollResults}>
-        <ProjectSearchResults projects={projects} onOpen={(id) => open('projects', id)} />
+        <ProjectSearchResults
+          projects={projects}
+          best={best?.kind === 'project' ? best.id : undefined}
+          onOpen={(id) => open('projects', id)}
+        />
         {results.length > 0 ? (
           <ul className={styles.results} aria-label="Apps">
             {results.map((app) => (
@@ -77,6 +79,7 @@ export function SearchSheet() {
                 <button
                   type="button"
                   className={styles.result}
+                  data-best={(best?.kind === 'app' && best.id === app.id) || undefined}
                   onClick={(event) => open(app.id, undefined, originOf(event))}
                 >
                   <AppIcon app={app} size={40} />

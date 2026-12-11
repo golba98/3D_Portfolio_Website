@@ -3,6 +3,7 @@ import { AnimatePresence, animate, motion, useMotionValue, type MotionValue } fr
 import { getApp } from '../../apps/registry';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useSwipe } from '../../hooks/useSwipe';
+import { isEditableTarget } from '../../lib/dom';
 import type { AppId } from '../../types/apps';
 import { AppFrameContext, type MobileFrame } from '../adw/frame';
 import { AppHost } from '../desktop/AppHost';
@@ -30,7 +31,9 @@ export function PhoneShell() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !event.defaultPrevented) usePhone.getState().back();
+      if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.isComposing) return;
+      if (isEditableTarget(event.target)) return;
+      usePhone.getState().back();
     };
     window.addEventListener('keydown', onKey);
     return () => {
@@ -152,6 +155,7 @@ function EdgeSwipe({ offset }: { offset: MotionValue<number> }) {
 
 /** A long press on the home bar opens the app switcher. */
 const LONG_PRESS_MS = 450;
+const LONG_PRESS_SLOP = 8;
 
 /**
  * The home bar. Flick up (or tap) to go home; drag up and pause before
@@ -162,6 +166,7 @@ function HomeBar() {
   const [lift, setLift] = useState(0);
   const pressTimer = useRef(0);
   const pressedLong = useRef(false);
+  const pressStart = useRef({ x: 0, y: 0 });
 
   const cancelPress = (): void => window.clearTimeout(pressTimer.current);
   useEffect(() => cancelPress, []);
@@ -191,10 +196,17 @@ function HomeBar() {
         swipe.onPointerDown(event);
         pressedLong.current = false;
         cancelPress();
+        if (event.button !== 0 || !event.isPrimary) return;
+        pressStart.current = { x: event.clientX, y: event.clientY };
         pressTimer.current = window.setTimeout(() => {
           pressedLong.current = true;
           usePhone.getState().setOverlay('switcher');
         }, LONG_PRESS_MS);
+      }}
+      onPointerMove={(event) => {
+        const { x, y } = pressStart.current;
+        if (Math.hypot(event.clientX - x, event.clientY - y) > LONG_PRESS_SLOP) cancelPress();
+        swipe.onPointerMove(event);
       }}
       onPointerUp={(event) => {
         cancelPress();
@@ -209,9 +221,11 @@ function HomeBar() {
         type="button"
         className={styles.homeHandle}
         aria-label="Home"
-        onClick={() => {
-          // The click that ends a long press isn't a tap.
-          if (pressedLong.current) return;
+        onClick={(event) => {
+          // The click that ends a long press isn't a tap; keyboard clicks (detail 0) always are.
+          const long = pressedLong.current;
+          pressedLong.current = false;
+          if (long && event.detail !== 0) return;
           usePhone.getState().home();
         }}
         style={lift ? { transform: `translateY(${Math.max(lift * 0.25, -12)}px)` } : undefined}

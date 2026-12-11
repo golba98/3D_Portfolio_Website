@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { motion } from 'framer-motion';
 import { getApp } from '../../apps/registry';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
@@ -25,7 +25,7 @@ export function AppSwitcher() {
   useFocusTrap(root, true);
 
   // Start at the most recent app, as iOS does.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const list = strip.current;
     if (list) list.scrollLeft = list.scrollWidth;
   }, []);
@@ -46,9 +46,6 @@ export function AppSwitcher() {
       onClick={(event) => {
         if (event.target === event.currentTarget || event.target === strip.current) close();
       }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') close();
-      }}
     >
       {running.length > 0 ? (
         <motion.ul
@@ -58,8 +55,13 @@ export function AppSwitcher() {
           animate={{ scale: 1 }}
           transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
         >
-          {running.map((app) => (
-            <Card key={app.id} app={app} onOpen={(event) => open(app.id, undefined, originOf(event))} />
+          {running.map((app, index) => (
+            <Card
+              key={app.id}
+              app={app}
+              newest={index === running.length - 1}
+              onOpen={(event) => open(app.id, undefined, originOf(event))}
+            />
           ))}
         </motion.ul>
       ) : (
@@ -70,7 +72,15 @@ export function AppSwitcher() {
 }
 
 /** One open app: tap to switch to it, flick it up (or ×) to close it. */
-function Card({ app, onOpen }: { app: RunningApp; onOpen: (event: MouseEvent<HTMLElement>) => void }) {
+function Card({
+  app,
+  newest,
+  onOpen,
+}: {
+  app: RunningApp;
+  newest: boolean;
+  onOpen: (event: MouseEvent<HTMLElement>) => void;
+}) {
   const close = usePhone((s) => s.close);
   const [lift, setLift] = useState(0);
   const def = getApp(app.id);
@@ -79,7 +89,7 @@ function Card({ app, onOpen }: { app: RunningApp; onOpen: (event: MouseEvent<HTM
     axis: 'y',
     onMove: (offset) => setLift(Math.min(0, offset)),
     onEnd: (offset, velocity) => {
-      if (offset < -90 || velocity < -0.5) close(app.id);
+      if (offset < -90 || (offset < -40 && velocity < -0.5)) close(app.id);
       else setLift(0);
     },
     onCancel: () => setLift(0),
@@ -107,6 +117,7 @@ function Card({ app, onOpen }: { app: RunningApp; onOpen: (event: MouseEvent<HTM
         type="button"
         className={styles.cardBody}
         data-chrome={chrome}
+        data-initial-focus={newest || undefined}
         aria-label={`Switch to ${def.title}`}
         onClick={onOpen}
       >

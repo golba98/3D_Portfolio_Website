@@ -1,9 +1,11 @@
-import { useLayoutEffect, type CSSProperties } from 'react';
+import { useLayoutEffect, useState, type CSSProperties } from 'react';
 import { motion } from 'framer-motion';
+import { desktopHash } from '../../app/desktopRoute';
 import { isAppId } from '../../apps/registry';
 import { PHONE_CONTAIN } from '../../config/cameraPoses';
 import { TIMINGS } from '../../config/timings';
 import { useDetectedDevice, useEntryDevice } from '../../hooks/useEntryDevice';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useSceneLayout } from '../../store/sceneLayout';
 import { useWindows } from '../../store/windows';
@@ -21,33 +23,45 @@ const FALLBACK_PHONE_ASPECT = 393 / 852;
  * straight in from a deep link).
  */
 export default function Desktop() {
-  const entry = useEntryDevice();
-  const detected = useDetectedDevice();
+  const liveEntry = useEntryDevice();
+  const liveDetected = useDetectedDevice();
+  // Touch screens keep the shell they opened with.
+  const touch = useMediaQuery('(pointer: coarse)');
+  const [opened] = useState(() => ({ entry: liveEntry, detected: liveDetected }));
+  const entry = touch ? opened.entry : liveEntry;
+  const detected = touch ? opened.detected : liveDetected;
   const phoneScreen = useSceneLayout((s) => s.phoneScreen);
   const reducedMotion = useReducedMotion();
   useLayoutEffect(() => {
     function applyRoute() {
       const [base, shell, id, arg] = location.hash.split('/');
       if (base !== '#' || shell !== 'desktop') return;
-      if (id && isAppId(id)) {
-        let destination = arg ?? '';
-        try {
-          destination = decodeURIComponent(destination);
-        } catch {
-          /* Show the unavailable project notice. */
-        }
+      const app = id && isAppId(id) ? id : null;
+      let destination = arg ?? '';
+      try {
+        destination = decodeURIComponent(destination);
+      } catch {
+        /* Show the unavailable project notice. */
+      }
+      const appArg = app === 'projects' ? destination : undefined;
+      const canonical = desktopHash(app, appArg);
+      if (location.hash !== canonical) {
+        history.replaceState(history.state, '', location.pathname + location.search + canonical);
+      }
+      if (app) {
         const open = entry === 'phone' ? usePhone.getState().open : useWindows.getState().open;
-        open(id, id === 'projects' ? destination : undefined);
+        open(app, appArg);
+      } else if (entry === 'phone') {
+        // Closing the last app from the switcher lands here: leave the switcher open.
+        if (usePhone.getState().active !== null) usePhone.getState().home();
       } else {
-        if (entry === 'phone') usePhone.getState().home();
-        else
-          useWindows.setState((state) => ({
-            focusedId: null,
-            overviewOpen: false,
-            windows: state.windows.map((w) =>
-              w.mode === 'minimized' ? w : { ...w, restoreMode: w.mode, mode: 'minimized' },
-            ),
-          }));
+        useWindows.setState((state) => ({
+          focusedId: null,
+          overviewOpen: false,
+          windows: state.windows.map((w) =>
+            w.mode === 'minimized' ? w : { ...w, restoreMode: w.mode, mode: 'minimized' },
+          ),
+        }));
       }
     }
     applyRoute();
@@ -72,12 +86,10 @@ export default function Desktop() {
     >
       {entry === 'monitor' ? (
         <DesktopShell />
-      ) : framed ? (
-        <div className={styles.phoneFrame} style={frameVars}>
+      ) : (
+        <div className={framed ? styles.phoneFrame : styles.phoneFill} style={frameVars}>
           <PhoneShell />
         </div>
-      ) : (
-        <PhoneShell />
       )}
     </motion.div>
   );
