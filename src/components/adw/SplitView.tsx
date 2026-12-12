@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode, Ref } from 'react';
 import { motion } from 'framer-motion';
+import { TRANSITION } from '../../config/motion';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { IconName } from '../icons/Icon';
 import { useAppFrame, useBackHandler } from './frame';
@@ -68,7 +69,7 @@ export function SplitView({
   // Collapsed, the panes slide like AdwNavigationView pages: content in from the right.
   const slide = collapsed && !reducedMotion ? 40 : 0;
   const enter = (from: number) => (slide ? { x: from, opacity: 0 } : { opacity: 0 });
-  const transition = { duration: slide ? 0.22 : 0.12, ease: [0.22, 1, 0.36, 1] as const };
+  const transition = slide ? TRANSITION.slide : TRANSITION.quick;
 
   return (
     <div

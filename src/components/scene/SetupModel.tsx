@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import {
@@ -11,11 +11,17 @@ import {
   Vector3,
   type Object3D,
 } from 'three';
+import { INTRO_CHAIR } from '../../config/cameraPoses';
 import { LED_MATERIALS, MODEL_NODES, MODEL_PLACEMENT, MODEL_URL, PHONE_PLACEMENT, RENDER } from '../../config/scene';
+import { cameraFrame } from '../../store/cameraMotion';
 import { useSceneLayout } from '../../store/sceneLayout';
 import { useExperience } from '../../store/experience';
-import { clamp, easeInOutCubic } from '../../lib/math';
+import { introChairPull, stepScalar } from '../../lib/cameraMotion';
+import { springFromSmoothTime } from '../../lib/spring';
 import type { ScreenRect, Vec3 } from '../../types/scene';
+import { frameStep } from './frameStep';
+
+const CHAIR_HOME = springFromSmoothTime(INTRO_CHAIR.homeTime);
 
 // Start downloading as soon as this module is evaluated.
 useGLTF.preload(MODEL_URL, false, true);
@@ -94,14 +100,26 @@ export function SetupModel() {
 
   // The visitor pulls the chair out, turns it, then eases it back into place.
   // CameraRig writes progress first in the frame; all chair parts share this parent.
-  useFrame(() => {
+  const chair = useRef({ value: 0, velocity: 0, moving: false });
+  useFrame(({ frameloop, invalidate }, frameDelta) => {
+    const motion = chair.current;
+    const delta = frameStep(frameDelta, frameloop, !motion.moving);
     const { phase, introProgress } = useExperience.getState();
-    const p = phase === 'intro' ? introProgress : 0;
-    const pull = easeInOutCubic(clamp((p - 0.22) / 0.22, 0, 1)) * (1 - easeInOutCubic(clamp((p - 0.7) / 0.25, 0, 1)));
+    if (phase === 'intro') {
+      const pull = introChairPull(introProgress, cameraFrame.introKnots);
+      motion.velocity = delta > 0 ? (pull - motion.value) / delta : 0;
+      motion.value = pull;
+      motion.moving = false;
+    } else if (motion.value !== 0 || motion.velocity !== 0) {
+      // A skipped intro leaves the chair out: it glides home instead of jumping.
+      motion.moving = stepScalar(CHAIR_HOME, motion, 0, delta, 1e-4);
+      if (motion.moving) invalidate();
+    }
+    const { x, z, yaw } = INTRO_CHAIR.offset;
     layout.chair.position.copy(layout.chairPosition);
-    layout.chair.position.x += pull * 0.06;
-    layout.chair.position.z += pull * 0.43;
-    layout.chair.rotation.y = layout.chairYaw + pull * 0.35;
+    layout.chair.position.x += motion.value * x;
+    layout.chair.position.z += motion.value * z;
+    layout.chair.rotation.y = layout.chairYaw + motion.value * yaw;
   });
 
   useLayoutEffect(() => {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { MONITOR_FOCUS } from '../../config/cameraPoses';
+import { DESKTOP_SHORTCUT } from '../../config/theme';
 import { isEditableTarget } from '../../lib/dom';
 import { useWindows } from '../../store/windows';
 import { Dock } from './Dock';
@@ -76,11 +77,17 @@ export function DesktopShell() {
   return (
     <div className={styles.shell} style={{ '--screen-fill': MONITOR_FOCUS.fill } as CSSProperties}>
       <TopBar leftLabel="Activities" leftPressed={overviewOpen} onLeft={() => setOverview(!overviewOpen)} workspaces />
-      <main className={styles.workspace} aria-label="Desktop">
+      {/* Activities takes over: its slots stand for the windows, which can't be used underneath. */}
+      <main className={styles.workspace} aria-label="Desktop" inert={overviewOpen}>
         {!focusedId && (
           <a className={styles.shortcut} href="#/desktop/projects">
-            <img src="/icons/apps/org.gnome.Builder.svg" width="38" height="38" alt="" />
-            View projects
+            <img
+              src={DESKTOP_SHORTCUT.icon}
+              width={DESKTOP_SHORTCUT.iconSize}
+              height={DESKTOP_SHORTCUT.iconSize}
+              alt=""
+            />
+            {DESKTOP_SHORTCUT.label}
           </a>
         )}
         <WindowManager />

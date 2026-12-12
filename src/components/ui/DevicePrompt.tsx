@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { TRANSITION } from '../../config/motion';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useDetectedDevice } from '../../hooks/useEntryDevice';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -45,7 +46,7 @@ function Prompt({ device }: { device: EntryDevice }) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: reducedMotion ? 0 : 0.18 }}
+      transition={reducedMotion ? { duration: 0 } : TRANSITION.fade}
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) dismissPrompt();
       }}
@@ -60,7 +61,7 @@ function Prompt({ device }: { device: EntryDevice }) {
         initial={{ opacity: 0, scale: reducedMotion ? 1 : 0.94 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: reducedMotion ? 1 : 0.96 }}
-        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+        transition={TRANSITION.fade}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
             event.stopPropagation();

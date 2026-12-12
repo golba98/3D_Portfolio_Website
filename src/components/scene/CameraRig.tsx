@@ -1,36 +1,59 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { easing } from 'maath';
 import { MathUtils, PerspectiveCamera } from 'three';
-import { EXPLORE, type PoseName } from '../../config/cameraPoses';
+import { CAMERA_MOVES, EXPLORE, IDLE_SWAY, INTRO_PATH, TOUCH_LOOK } from '../../config/cameraPoses';
 import { TIMINGS } from '../../config/timings';
 import { useEntryDevice, type EntryDevice } from '../../hooks/useEntryDevice';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import {
   applyLook,
-  blendLinear,
   boardFocusPose,
-  copyCameraState,
   createCameraState,
   monitorFocusPose,
   orbitPose,
+  orbitState,
   phoneFocusPose,
   poseFor,
   setCameraState,
   type CameraState,
 } from '../../lib/cameraMath';
+import type { CameraPose } from '../../config/cameraPoses';
+import {
+  copyOrbit,
+  copyOrbitVelocity,
+  createOrbit,
+  createOrbitVelocity,
+  easeGlide,
+  easeWindow,
+  evaluateGlide,
+  fromOrbit,
+  introPath,
+  orbitBy,
+  orbitVelocity,
+  screenGap,
+  screenSpeed,
+  stepOrbitSpring,
+  swayAngles,
+  toOrbit,
+  zeroOrbitVelocity,
+  type Glide,
+  type GlideShape,
+} from '../../lib/cameraMotion';
 import { debugFlags } from '../../lib/debugFlags';
 import { shelfFocusPose } from '../../lib/poemPaper';
-import { clamp, easeInOutCubic, lerp } from '../../lib/math';
-import { clampLook, look, nearestStop, resetLook, useLookStops, type LookStops } from '../../lib/touchLook';
+import { clamp, lerp } from '../../lib/math';
+import { springFromSmoothTime } from '../../lib/spring';
+import { look, lookDriven, nearestStop, resetLook, stepLook, useLookStops, type LookStops } from '../../lib/touchLook';
+import { cameraFrame, useCameraMotion } from '../../store/cameraMotion';
 import { useExperience } from '../../store/experience';
 import { useSceneLayout } from '../../store/sceneLayout';
+import type { ExperiencePhase } from '../../types/experience';
+import type { DeviceTier } from '../../types/scene';
 import { frameStep } from './frameStep';
+import { useIdleSway } from './useIdleSway';
 import { usePointerParallax } from './usePointerParallax';
 import { useTouchLook } from './useTouchLook';
-
-/** Flick momentum decays at this rate (per second). */
-const FLING_DECAY = 4;
 
 /** Pan offsets that centre the PC, the phone, the monitor and the board, from the measured model. */
 function lookStops(aspect: number): LookStops | null {
@@ -44,11 +67,6 @@ function lookStops(aspect: number): LookStops | null {
     board: board.center[0] - tx,
   };
 }
-
-/** The phone is small, so the view moves in on it as it slides over. */
-const PHONE_STOP_ZOOM = 0.72;
-/** How close (in metres of pan) the phone's zoom starts to apply. */
-const PHONE_STOP_REACH = 0.22;
 
 /** Where the camera ends up to hand over to the visitor's OS: in the monitor, or over the phone. */
 function focusPose(entry: EntryDevice, aspect: number): CameraState | null {
@@ -71,55 +89,109 @@ function boardFraming(aspect: number): { lift: number; zoom: number } {
   // The board is further back than the monitor, which counts towards the distance already.
   const distance = Math.hypot(px - tx, py - ty, pz - tz) + (tz - board.center[2]);
   const halfTan = Math.tan(MathUtils.degToRad(pose.fov) / 2);
-  const fitWidth = (board.width * 1.15) / (2 * distance * halfTan * aspect);
-  const fitHeight = (board.height * 1.3) / (2 * distance * halfTan);
+  const fitWidth = (board.width * TOUCH_LOOK.boardFit[0]) / (2 * distance * halfTan * aspect);
+  const fitHeight = (board.height * TOUCH_LOOK.boardFit[1]) / (2 * distance * halfTan);
   return { lift: board.center[1] - ty, zoom: Math.max(1, fitWidth, fitHeight) };
 }
 
 /** The presentation pose, moved wherever the visitor has slid or zoomed it. */
 function lookedAtPose(aspect: number) {
-  const stops = useLookStops.getState().stops;
+  const stops = lookStops(aspect);
   // Blend towards the board's framing as the pan approaches it.
   const towardsBoard =
     stops && stops.board > stops.monitor ? clamp((look.pan - stops.monitor) / (stops.board - stops.monitor), 0, 1) : 0;
-  const atPhone = stops ? clamp(1 - Math.abs(look.pan - stops.phone) / PHONE_STOP_REACH, 0, 1) : 0;
+  const atPhone = stops ? clamp(1 - Math.abs(look.pan - stops.phone) / TOUCH_LOOK.phoneStopReach, 0, 1) : 0;
   const board = boardFraming(aspect);
   return applyLook(
     poseFor('presentation', aspect),
     look.pan,
-    look.zoom * lerp(1, board.zoom, towardsBoard) * lerp(1, PHONE_STOP_ZOOM, atPhone),
+    look.zoom * lerp(1, board.zoom, towardsBoard) * lerp(1, TOUCH_LOOK.phoneStopZoom, atPhone),
     board.lift * towardsBoard,
   );
 }
 
-interface Tween {
-  from: CameraState;
-  /** Evaluated every frame so the destination follows window resizes. */
-  to: (aspect: number) => CameraState;
-  delay: number;
-  duration: number;
-  elapsed: number;
-  onDone: () => void;
+/** Where each phase keeps the camera once it has arrived (null: wherever it is). */
+function restingPose(phase: ExperiencePhase, entry: EntryDevice, aspect: number): CameraPose | CameraState | null {
+  const { board, bottomShelf } = useSceneLayout.getState();
+  switch (phase) {
+    case 'loading':
+      return poseFor('introSide', aspect);
+    case 'intro':
+      // Where the room view rests, so a reduced-motion cut needs no settle after it.
+      return lookedAtPose(aspect);
+    case 'viewing-board':
+      return board ? boardFocusPose(board, aspect) : null;
+    case 'viewing-shelf':
+    case 'viewing-poem':
+      return bottomShelf ? shelfFocusPose(bottomShelf, aspect) : null;
+    case 'entering-monitor':
+    case 'desktop':
+      return focusPose(entry, aspect);
+    default:
+      return null;
+  }
+}
+
+type Driver =
+  /** Keep the phase's resting pose. */
+  | { kind: 'hold' }
+  /** The opening glide. */
+  | { kind: 'intro'; elapsed: number }
+  /** A scripted move that inherits the camera's momentum and lands exactly on its goal. */
+  | {
+      kind: 'glide';
+      glide: Glide;
+      goal: (aspect: number) => CameraPose | CameraState | null;
+      elapsed: number;
+      onDone: () => void;
+      then: 'hold' | 'spring';
+    }
+  /** Reduced motion: the camera has cut; report arrival after `delay`. */
+  | { kind: 'wait'; elapsed: number; delay: number; onDone: () => void; then: 'hold' | 'spring' }
+  /** The room view: a spring towards the pointer- and touch-driven goal. */
+  | { kind: 'spring' };
+
+const ROOM_SPRING = springFromSmoothTime(EXPLORE.smoothTime);
+const TOUCH_SPRING = springFromSmoothTime(EXPLORE.dragSmoothTime);
+
+/** Everything the rig keeps between frames. `base` is the camera before the idle sway. */
+function createRig(aspect: number) {
+  const base = createCameraState(poseFor('introSide', aspect));
+  const orbit = toOrbit(base, createOrbit());
+  return {
+    base,
+    orbit,
+    previous: copyOrbit(orbit, createOrbit()),
+    velocity: createOrbitVelocity(),
+    goal: createCameraState(poseFor('introSide', aspect)),
+    goalOrbit: createOrbit(),
+    shown: createCameraState(poseFor('introSide', aspect)),
+  };
 }
 
 /**
  * Owns the camera. Each experience phase maps to one behaviour:
  *   loading          hold the arrival view
- *   intro            approach the chair and settle at the desk
- *   exploring        damp towards the presentation pose + pointer parallax
- *   viewing-board    frame the writable whiteboard face
- *   entering-monitor dolly square-on to the centre screen
+ *   intro            one glide past the chair to the desk
+ *   exploring        spring towards the presentation pose + pointer parallax / touch look
+ *   viewing-board    glide to the writable whiteboard face
+ *   viewing-shelf    glide down to the bottom shelf
+ *   entering-monitor glide square-on to the centre screen (or down onto the phone)
  *   desktop          hold the screen-filling pose
+ * Every move starts from the camera's current motion, so interrupting one never jerks.
  */
-export function CameraRig() {
+export function CameraRig({ tier }: { tier: DeviceTier }) {
   const camera = useThree((s) => s.camera);
   const getThree = useThree((s) => s.get);
+  const invalidate = useThree((s) => s.invalidate);
   const phase = useExperience((s) => s.phase);
   const reducedMotion = useReducedMotion();
-  const invalidate = useThree((s) => s.invalidate);
-  const pointer = usePointerParallax(phase === 'exploring' && !reducedMotion, invalidate);
+  const finePointer = useMediaQuery('(pointer: fine)');
+  const exploring = phase === 'exploring';
+  const pointer = usePointerParallax((exploring || phase === 'intro') && !reducedMotion, invalidate);
+  const sway = useIdleSway(exploring && !reducedMotion && finePointer && tier === 'high', invalidate);
   useEffect(() => useLookStops.subscribe(() => invalidate()), [invalidate]);
-  useTouchLook(phase === 'exploring');
+  useTouchLook(exploring);
   // Phones fly onto the phone on the desk; everything else into the monitor.
   const entry = useEntryDevice();
   const entryRef = useRef(entry);
@@ -132,166 +204,217 @@ export function CameraRig() {
     return height > 0 ? width / height : 16 / 9;
   };
 
-  const state = useRef<CameraState>(createCameraState(poseFor('introSide', aspectNow())));
-  const goal = useRef<CameraState>(copyCameraState(state.current));
-  const tween = useRef<Tween | null>(null);
+  const [rig] = useState(() => createRig(aspectNow()));
+  const driver = useRef<Driver>({ kind: 'hold' });
   const heldPose = useRef(debugFlags.heldPose());
-  const introElapsed = useRef(0);
   const previousPhase = useRef(phase);
   const cameraMoving = useRef(false);
 
+  const roomGoal = (aspect: number): CameraState => {
+    const { x, y } = pointer.current;
+    return orbitPose(lookedAtPose(aspect), x * EXPLORE.yawRange, y * EXPLORE.pitchRange + look.pitch, rig.goal);
+  };
+
   useEffect(() => {
-    const { finishIntro, arriveAtMonitor, boardArrived, shelfArrived } = useExperience.getState();
-    const cut = (onDone: () => void, delay: number): Tween => ({
-      from: copyCameraState(state.current),
-      to: () => state.current,
-      delay,
-      duration: 0.001,
-      elapsed: 0,
-      onDone,
-    });
+    const from = previousPhase.current;
+    previousPhase.current = phase;
+    const { finishIntro, arriveAtMonitor, boardArrived, shelfArrived, setIntroProgress } = useExperience.getState();
+
+    const land = (pose: CameraPose | CameraState | null): void => {
+      if (pose) setCameraState(rig.base, pose);
+      toOrbit(rig.base, rig.orbit);
+      copyOrbit(rig.orbit, rig.previous);
+      zeroOrbitVelocity(rig.velocity);
+    };
+    const glide = (
+      goal: (aspect: number) => CameraPose | CameraState | null,
+      duration: number,
+      shape: GlideShape,
+      onDone: () => void,
+      then: 'hold' | 'spring',
+    ): void => {
+      if (reducedMotion) {
+        land(goal(aspectNow()));
+        driver.current = { kind: 'wait', elapsed: 0, delay: 0, onDone, then };
+        return;
+      }
+      driver.current = {
+        kind: 'glide',
+        glide: {
+          from: copyOrbit(rig.orbit, createOrbit()),
+          velocity: copyOrbitVelocity(rig.velocity, createOrbitVelocity()),
+          duration,
+          shape,
+          carryTime: TIMINGS.carryFade,
+        },
+        goal,
+        elapsed: 0,
+        onDone,
+        then,
+      };
+    };
+    const layout = () => useSceneLayout.getState();
 
     switch (phase) {
       case 'loading':
         resetLook();
-        tween.current = null;
-        setCameraState(state.current, poseFor('introSide', aspectNow()));
+        land(poseFor('introSide', aspectNow()));
+        driver.current = { kind: 'hold' };
         break;
 
       case 'intro':
         resetLook();
-        introElapsed.current = 0;
         if (reducedMotion) {
-          setCameraState(state.current, poseFor('presentation', aspectNow()));
-          useExperience.getState().setIntroProgress(1);
-          tween.current = cut(finishIntro, TIMINGS.reducedMotionFade);
+          land(lookedAtPose(aspectNow()));
+          setIntroProgress(1);
+          driver.current = {
+            kind: 'wait',
+            elapsed: 0,
+            delay: TIMINGS.reducedMotionFade,
+            onDone: finishIntro,
+            then: 'hold',
+          };
         } else {
-          useExperience.getState().setIntroProgress(0);
-          tween.current = null;
+          setIntroProgress(0);
+          driver.current = { kind: 'intro', elapsed: 0 };
         }
         break;
 
       case 'viewing-board':
-        tween.current = {
-          from: copyCameraState(state.current),
-          to: (aspect) => {
-            const board = useSceneLayout.getState().board;
-            return board ? boardFocusPose(board, aspect) : state.current;
+        glide(
+          (aspect) => {
+            const board = layout().board;
+            return board ? boardFocusPose(board, aspect) : null;
           },
-          delay: 0,
-          duration: reducedMotion ? 0.001 : TIMINGS.boardMove,
-          elapsed: 0,
-          onDone: boardArrived,
-        };
+          TIMINGS.boardMove,
+          CAMERA_MOVES.board,
+          boardArrived,
+          'hold',
+        );
         break;
 
       case 'viewing-shelf':
         look.velocity = 0;
-        tween.current = {
-          from: copyCameraState(state.current),
-          to: (aspect) => {
-            const shelf = useSceneLayout.getState().bottomShelf;
-            return shelf ? createCameraState(shelfFocusPose(shelf, aspect)) : state.current;
+        look.settle = null;
+        glide(
+          (aspect) => {
+            const shelf = layout().bottomShelf;
+            return shelf ? shelfFocusPose(shelf, aspect) : null;
           },
-          delay: 0,
-          duration: reducedMotion ? 0.001 : TIMINGS.poemMove,
-          onDone: shelfArrived,
-          elapsed: 0,
-        };
+          // Back from reading, the camera is already there: wait for the page to go down.
+          from === 'viewing-poem' ? TIMINGS.poemMove : TIMINGS.shelfMove,
+          CAMERA_MOVES.shelf,
+          shelfArrived,
+          'hold',
+        );
         break;
 
       case 'viewing-poem':
         // The paper comes to the visitor; hold the shelf camera still.
-        tween.current = null;
+        driver.current = { kind: 'hold' };
         break;
 
       case 'exploring':
-        tween.current =
-          previousPhase.current === 'viewing-board' || previousPhase.current === 'viewing-shelf'
-            ? {
-                from: copyCameraState(state.current),
-                to: (aspect) => createCameraState(lookedAtPose(aspect)),
-                delay: 0,
-                duration: reducedMotion ? 0.001 : TIMINGS.boardMove,
-                elapsed: 0,
-                onDone: () => undefined,
-              }
-            : null;
+        // A finished intro is already on the room view; a skipped one glides there from wherever it was.
+        if ((from === 'intro' && !useExperience.getState().introSkipped) || from === 'exploring') {
+          driver.current = { kind: 'spring' };
+        } else {
+          const leaving = from === 'desktop';
+          glide(
+            roomGoal,
+            leaving ? TIMINGS.leaveMonitor : TIMINGS.returnMove,
+            leaving ? CAMERA_MOVES.leave : CAMERA_MOVES.back,
+            () => undefined,
+            'spring',
+          );
+        }
         break;
 
       case 'entering-monitor': {
-        const focus = (aspect: number): CameraState => focusPose(entryRef.current, aspect) ?? state.current;
-        if (reducedMotion) {
-          setCameraState(state.current, focus(aspectNow()));
-          tween.current = cut(arriveAtMonitor, 0);
-        } else {
-          tween.current = {
-            from: copyCameraState(state.current),
-            to: focus,
-            delay: 0,
-            duration: TIMINGS.enterMonitor,
-            elapsed: 0,
-            onDone: arriveAtMonitor,
-          };
-        }
+        const { screen, phoneScreen } = useSceneLayout.getState();
+        cameraFrame.approach = 0;
+        cameraFrame.focus = entryRef.current === 'phone' ? phoneScreen : screen;
+        glide(
+          (aspect) => focusPose(entryRef.current, aspect),
+          TIMINGS.enterMonitor,
+          CAMERA_MOVES.enter,
+          arriveAtMonitor,
+          'hold',
+        );
         break;
       }
 
       default:
-        // desktop / fallback are handled per frame.
-        tween.current = null;
+        // desktop / fallback
+        driver.current = { kind: 'hold' };
     }
-    previousPhase.current = phase;
     invalidate();
-  }, [phase, reducedMotion]); // eslint-disable-line react-hooks/exhaustive-deps -- aspectNow reads live state
+  }, [phase, reducedMotion]); // eslint-disable-line react-hooks/exhaustive-deps -- aspectNow and roomGoal read live state
 
   useFrame((three, frameDelta) => {
     const delta = frameStep(frameDelta, three.frameloop, !cameraMoving.current);
-    cameraMoving.current = false;
-    const aspect = three.size.height > 0 ? three.size.width / three.size.height : 16 / 9;
-    const current = state.current;
-    const active = tween.current;
+    const { width, height } = three.size;
+    const aspect = height > 0 ? width / height : 16 / 9;
     const currentPhase = useExperience.getState().phase;
+    const active = driver.current;
+    let moving = false;
+    /** The spring tracks its own velocity; every other driver's is measured from frame to frame. */
+    let springing = false;
+    let gliding = false;
 
     const held = heldPose.current;
     if (held) {
-      const screen = useSceneLayout.getState().screen;
-      const phoneScreen = useSceneLayout.getState().phoneScreen;
-      if (held === 'monitorFocus' && screen) setCameraState(current, monitorFocusPose(screen, aspect));
-      else if (held === 'phoneFocus' && phoneScreen) setCameraState(current, phoneFocusPose(phoneScreen, aspect));
-      else if (held === 'introSide' || held === 'presentation') setCameraState(current, poseFor(held, aspect));
-    } else if (currentPhase === 'intro' && !reducedMotion) {
-      introElapsed.current += delta;
-      const progress = clamp((introElapsed.current - TIMINGS.introHold) / TIMINGS.introMove, 0, 1);
-      useExperience.getState().setIntroProgress(progress);
-      const [from, to, part]: [PoseName, PoseName, number] =
-        progress < 0.15
-          ? ['introSide', 'introSide', 0]
-          : progress < 0.45
-            ? ['introSide', 'chairReach', (progress - 0.15) / 0.3]
-            : progress < 0.72
-              ? ['chairReach', 'chairPass', (progress - 0.45) / 0.27]
-              : ['chairPass', 'presentation', (progress - 0.72) / 0.28];
-      blendLinear(
-        createCameraState(poseFor(from, aspect)),
-        createCameraState(poseFor(to, aspect)),
-        easeInOutCubic(part),
-        current,
-      );
-      if (progress >= 1) useExperience.getState().finishIntro();
-    } else if (active) {
-      if (currentPhase === 'exploring') {
-        cameraMoving.current = true;
-        three.invalidate();
-      }
+      const { screen, phoneScreen } = useSceneLayout.getState();
+      if (held === 'monitorFocus' && screen) setCameraState(rig.base, monitorFocusPose(screen, aspect));
+      else if (held === 'phoneFocus' && phoneScreen) setCameraState(rig.base, phoneFocusPose(phoneScreen, aspect));
+      else if (held === 'introSide' || held === 'presentation') setCameraState(rig.base, poseFor(held, aspect));
+    } else if (active.kind === 'intro') {
       active.elapsed += delta;
-      const progress = clamp((active.elapsed - active.delay) / active.duration, 0, 1);
-      blendLinear(active.from, active.to(aspect), easeInOutCubic(progress), current);
-      if (progress >= 1) {
-        tween.current = null;
+      const progress = clamp((active.elapsed - TIMINGS.introHold) / TIMINGS.introMove, 0, 1);
+      // Ends on the room view itself, parallax included, so the hand-over is seamless.
+      const path = introPath(aspect, lookedAtPose(aspect));
+      const u = path.paramAt(easeGlide(progress, INTRO_PATH.ease));
+      path.evaluate(u, rig.base);
+      const blend = easeWindow(progress, INTRO_PATH.parallax[0], INTRO_PATH.parallax[1], INTRO_PATH.ease);
+      if (blend > 0) {
+        const { x, y } = pointer.current;
+        orbitState(rig.base, x * EXPLORE.yawRange * blend, (y * EXPLORE.pitchRange + look.pitch) * blend);
+      }
+      cameraFrame.introKnots = path.knots;
+      useExperience.getState().setIntroProgress(u);
+      moving = progress < 1;
+      if (progress >= 1) useExperience.getState().finishIntro();
+    } else if (active.kind === 'glide') {
+      active.elapsed += delta;
+      const goal = active.goal(aspect);
+      if (goal) {
+        setCameraState(rig.goal, goal);
+        toOrbit(rig.goal, rig.goalOrbit);
+      } else {
+        copyOrbit(rig.orbit, rig.goalOrbit);
+      }
+      evaluateGlide(active.glide, rig.goalOrbit, active.elapsed, rig.orbit);
+      fromOrbit(rig.orbit, rig.base);
+      gliding = true;
+      const t = clamp(active.elapsed / active.glide.duration, 0, 1);
+      if (currentPhase === 'entering-monitor') {
+        cameraFrame.approach = t;
+      }
+      moving = t < 1;
+      if (t >= 1) {
+        driver.current = active.then === 'spring' ? { kind: 'spring' } : { kind: 'hold' };
         active.onDone();
       }
-    } else if (currentPhase === 'exploring') {
+    } else if (active.kind === 'wait') {
+      active.elapsed += delta;
+      const pose = restingPose(currentPhase, entryRef.current, aspect);
+      if (pose) setCameraState(rig.base, pose);
+      moving = active.elapsed < active.delay;
+      if (!moving) {
+        driver.current = active.then === 'spring' ? { kind: 'spring' } : { kind: 'hold' };
+        active.onDone();
+      }
+    } else if (active.kind === 'spring' && currentPhase === 'exploring') {
       const stops = lookStops(aspect);
       const lookUi = useLookStops.getState();
       if (
@@ -300,49 +423,55 @@ export function CameraRig() {
       ) {
         lookUi.setStops(stops);
       }
-      // A flick keeps sliding after the finger lifts, and slows to a stop.
-      if (!look.dragging && look.velocity !== 0) {
-        look.pan += look.velocity * delta;
-        look.velocity *= Math.exp(-FLING_DECAY * delta);
-        if (Math.abs(look.velocity) < 0.01) look.velocity = 0;
-      }
-      clampLook(stops);
+      const lookMoving = stepLook(stops, delta);
       if (stops) lookUi.setNearest(nearestStop(stops, look.pan));
 
-      const { x, y } = pointer.current;
-      orbitPose(lookedAtPose(aspect), x * EXPLORE.yawRange, y * EXPLORE.pitchRange + look.pitch, goal.current);
-      // A finger drag tracks closely; everything else (mouse parallax, chip jumps) glides.
-      const smooth = look.dragging ? EXPLORE.dragSmoothTime : EXPLORE.smoothTime;
-      const moving = easing.damp3(current.position, goal.current.position, smooth, delta);
-      const turning = easing.damp3(current.target, goal.current.target, smooth, delta);
-      const zooming = easing.damp(current, 'fov', goal.current.fov, smooth, delta);
-      // Rights the camera after coming back up from the phone.
-      const tilting = easing.damp3(current.up, goal.current.up, smooth, delta);
-      current.up.normalize();
-      if (moving || turning || zooming || tilting || look.velocity !== 0) {
-        cameraMoving.current = true;
-        three.invalidate();
+      toOrbit(roomGoal(aspect), rig.goalOrbit);
+      // A finger drag (and the flick or settle after it) tracks closely; mouse parallax glides.
+      stepOrbitSpring(lookDriven() ? TOUCH_SPRING : ROOM_SPRING, rig.orbit, rig.velocity, rig.goalOrbit, delta);
+      springing = true;
+      const resting =
+        !lookMoving &&
+        screenGap(rig.orbit, rig.goalOrbit, height) < EXPLORE.restPixels &&
+        screenSpeed(rig.orbit, rig.velocity, height) < EXPLORE.restSpeed;
+      if (resting) {
+        // Land exactly on the goal before the frames stop, rather than freezing a hair short.
+        copyOrbit(rig.goalOrbit, rig.orbit);
+        zeroOrbitVelocity(rig.velocity);
       }
-    } else if (currentPhase === 'desktop') {
-      const focus = focusPose(entryRef.current, aspect);
-      if (focus) setCameraState(current, focus);
-    } else if (currentPhase === 'loading') {
-      setCameraState(current, poseFor('introSide', aspect));
-    } else if (currentPhase === 'viewing-board') {
-      const board = useSceneLayout.getState().board;
-      if (board) setCameraState(current, boardFocusPose(board, aspect));
-    } else if (currentPhase === 'viewing-shelf' || currentPhase === 'viewing-poem') {
-      const shelf = useSceneLayout.getState().bottomShelf;
-      if (shelf) setCameraState(current, shelfFocusPose(shelf, aspect));
+      moving = !resting;
+      fromOrbit(rig.orbit, rig.base);
+    } else {
+      const pose = restingPose(currentPhase, entryRef.current, aspect);
+      if (pose) setCameraState(rig.base, pose);
     }
 
-    camera.position.copy(current.position);
-    camera.up.copy(current.up);
-    camera.lookAt(current.target);
-    if (camera instanceof PerspectiveCamera && Math.abs(camera.fov - current.fov) > 1e-4) {
-      camera.fov = current.fov;
+    if (!springing) {
+      if (!gliding) toOrbit(rig.base, rig.orbit);
+      if (delta > 0) orbitVelocity(rig.previous, rig.orbit, delta, rig.velocity);
+    }
+    copyOrbit(rig.orbit, rig.previous);
+
+    // The idle drift sits on top, so the motion underneath still comes to rest.
+    setCameraState(rig.shown, rig.base);
+    const now = performance.now() / 1000;
+    const level = held ? 0 : sway.level(now);
+    if (level > 0) {
+      const { yaw, pitch } = swayAngles(now, IDLE_SWAY);
+      orbitBy(rig.shown, yaw * level, pitch * level);
+    }
+
+    camera.position.copy(rig.shown.position);
+    camera.up.copy(rig.shown.up);
+    camera.lookAt(rig.shown.target);
+    if (camera instanceof PerspectiveCamera && Math.abs(camera.fov - rig.shown.fov) > 1e-4) {
+      camera.fov = rig.shown.fov;
       camera.updateProjectionMatrix();
     }
+
+    cameraMoving.current = moving;
+    if (moving) three.invalidate();
+    if (useCameraMotion.getState().moving !== moving) useCameraMotion.setState({ moving });
   });
 
   return null;

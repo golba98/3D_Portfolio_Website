@@ -1,5 +1,7 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { APPS } from '../../apps/registry';
+import { DOCK_MOTION, SPRING, springHop } from '../../config/motion';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { WORKSPACE_INSETS, useWindows } from '../../store/windows';
 import type { AppId } from '../../types/apps';
 import type { DesktopWindow } from '../../types/windows';
@@ -11,6 +13,12 @@ export const DOCK_ICON_SIZE = 56;
 
 /** Rough dock width (Dock.module.css): cells, separator, padding. Only used to decide whether a window overlaps it. */
 const DOCK_WIDTH = (APPS.length + 1) * (64 + 8) + 9 + 22;
+
+/** An icon's hop when its app opens: the launch spring, kicked upwards. */
+const LAUNCH_HOP = springHop(SPRING.launch);
+const LAUNCH_FRAMES: Keyframe[] = LAUNCH_HOP.samples.map((y) => ({
+  translate: `0 ${(-y * DOCK_MOTION.launchHeight).toFixed(2)}px`,
+}));
 
 /** Does this window cover the dock's spot at the bottom of the screen? */
 function coversDock(win: DesktopWindow): boolean {
@@ -35,6 +43,21 @@ export function Dock() {
   const [revealed, setRevealed] = useState(false);
   const dock = useRef<HTMLElement>(null);
   const zone = useRef<HTMLDivElement>(null);
+  const reducedMotion = useReducedMotion();
+
+  // A newly opened app's icon hops once (on `translate`, so it adds to the hover lift).
+  const running = useRef<Set<AppId> | null>(null);
+  useEffect(() => {
+    const ids = new Set(windows.map((w) => w.id));
+    const before = running.current;
+    running.current = ids;
+    if (!before || reducedMotion) return;
+    ids.forEach((id) => {
+      if (before.has(id)) return;
+      const icon = dock.current?.querySelector<HTMLElement>(`[data-launch-app="${id}"] img`);
+      icon?.animate?.(LAUNCH_FRAMES, { duration: LAUNCH_HOP.duration * 1000, easing: 'linear' });
+    });
+  }, [windows, reducedMotion]);
   // Hide again once the pointer leaves both the dock and the reveal zone around it.
   const onLeave = (event: ReactPointerEvent<HTMLElement>): void => {
     const next = event.relatedTarget as Node | null;

@@ -1,5 +1,6 @@
 import { useId, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { TRANSITION } from '../../config/motion';
 import { HOME, HOME_PATH } from '../../data/filesystem';
 import { usePopover } from '../../hooks/usePopover';
 import { useWindows } from '../../store/windows';
@@ -39,7 +40,7 @@ export function PlacesMenu() {
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.14 }}
+            transition={TRANSITION.popover}
           >
             {PLACES.map((place) => (
               <li key={place.label}>

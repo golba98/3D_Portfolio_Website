@@ -112,7 +112,7 @@ export const useExperience = create<ExperienceState>()((set, get) => {
 
     sceneReady: () => {
       set({ sceneStatus: 'ready' });
-      go('intro');
+      go('intro', { introSkipped: false });
     },
     sceneFailed: (reason) => {
       set({ sceneStatus: 'failed', fallbackReason: reason });

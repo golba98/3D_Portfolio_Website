@@ -75,20 +75,102 @@
   --radius-window: 15px;
   --radius-button: 9px;
   --radius-pill: 999px;
-  --shadow-window: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.45);
-  --shadow-window-inactive: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 16px rgb(0 0 0 / 0.3);
+  /* Layered so the shadow stays soft at every size; a focused window adds --shadow-window-focus on top. */
+  --shadow-window-inactive: 0 1px 2px rgb(0 0 0 / 0.26), 0 3px 8px rgb(0 0 0 / 0.16), 0 8px 20px rgb(0 0 0 / 0.2);
+  --shadow-window-focus: 0 4px 10px rgb(0 0 0 / 0.12), 0 14px 32px rgb(0 0 0 / 0.26), 0 30px 60px rgb(0 0 0 / 0.18);
+  --shadow-window: var(--shadow-window-inactive), var(--shadow-window-focus);
   --focus-ring: 0 0 0 2px var(--desk-accent);
 
   /* Layout */
   --topbar-height: 32px;
   --dock-height: 64px;
 
-  /* Motion */
+  /* Motion: the same values as src/config/motion.ts, which script animations use. */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-in: cubic-bezier(0.32, 0, 0.67, 0);
   --duration-fast: 120ms;
   --duration-base: 200ms;
   --duration-slow: 400ms;
+  --duration-popover: 140ms;
+  --duration-close: 160ms;
+  --delay-label: 150ms;
+  /* Springs as linear() curves, each with the time it takes to settle. */
+  --spring-window: linear(
+    0,
+    0.0874,
+    0.2575,
+    0.433,
+    0.584,
+    0.7032,
+    0.7925,
+    0.8572,
+    0.9029,
+    0.9347,
+    0.9564,
+    0.9711,
+    0.9809,
+    0.9875,
+    0.9918,
+    0.9947,
+    0.9966,
+    0.9978,
+    0.9986,
+    0.9991,
+    1
+  );
+  --spring-window-duration: 600ms;
+  --spring-overview: linear(
+    0,
+    0.0716,
+    0.2175,
+    0.3764,
+    0.5207,
+    0.6409,
+    0.7361,
+    0.8088,
+    0.8631,
+    0.9029,
+    0.9317,
+    0.9523,
+    0.9668,
+    0.977,
+    0.9842,
+    0.9892,
+    0.9926,
+    0.9949,
+    0.9966,
+    0.9977,
+    0.9984,
+    0.9989,
+    1
+  );
+  --spring-overview-duration: 660ms;
+  --spring-dock: linear(
+    0,
+    0.1295,
+    0.3686,
+    0.594,
+    0.7646,
+    0.8778,
+    0.9454,
+    0.9817,
+    0.9987,
+    1.0051,
+    1.0063,
+    1.0053,
+    1.0038,
+    1.0024,
+    1.0014,
+    1.0007,
+    1
+  );
+  --spring-dock-duration: 480ms;
+  /* A dock icon under the pointer rises and grows; its neighbours follow a little. */
+  --dock-hover-lift: 5px;
+  --dock-hover-scale: 1.1;
+  --dock-near-lift: 2px;
+  --dock-near-scale: 1.04;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -96,5 +178,15 @@
     --duration-fast: 0ms;
     --duration-base: 0ms;
     --duration-slow: 0ms;
+    --duration-popover: 0ms;
+    --duration-close: 0ms;
+    --delay-label: 0ms;
+    --spring-window-duration: 0ms;
+    --spring-overview-duration: 0ms;
+    --spring-dock-duration: 0ms;
+    --dock-hover-lift: 0px;
+    --dock-hover-scale: 1;
+    --dock-near-lift: 0px;
+    --dock-near-scale: 1;
   }
 }

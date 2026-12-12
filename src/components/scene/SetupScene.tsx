@@ -47,7 +47,7 @@ export function SetupScene({ tier }: SetupSceneProps) {
   return (
     <>
       <color attach="background" args={[RENDER.background]} />
-      <CameraRig />
+      <CameraRig tier={tier} />
       <SceneLighting tier={tier} />
       <SetupModel />
       <ShelfInteraction />

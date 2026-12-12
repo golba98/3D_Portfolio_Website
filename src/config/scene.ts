@@ -38,6 +38,8 @@ export const POEM_PAPER = {
   fontFamily: 'Caveat',
   textureWidth: 1536,
   readDistance: 0.65,
+  /** The lift to the reader and back: shares of the move spent speeding up and slowing down. */
+  ease: { accel: 0.35, decel: 0.5 },
 } as const;
 
 /**
@@ -80,6 +82,28 @@ export const RENDER = {
   far: 40,
 } as const;
 
+/**
+ * Watches the frame rate while the camera moves (idle frames on demand would
+ * read as a slow GPU) and steps the effects, then the resolution, down when
+ * frames drop. Changes are applied once the camera stops.
+ */
+export const RENDER_BUDGET = {
+  /** Seconds of continuous motion per sample. */
+  window: 0.5,
+  /** A longer frame than this is a gap after a rest, not slowness. */
+  gap: 0.1,
+  /** A sample this slow (frames per second) counts against; this fast, for. [60 Hz display, faster display]. */
+  slowBelow: [42, 60] as const,
+  fastAbove: [57, 100] as const,
+  /** Displays faster than this use the second value of each pair. */
+  highRefresh: 100,
+  /** Slow samples in a row before stepping down; fast ones before stepping back up. */
+  declineAfter: 2,
+  inclineAfter: 6,
+  /** Stops adjusting after this many steps, so it can't flip-flop. */
+  maxChanges: 3,
+} as const;
+
 export const LIGHTING = {
   hemisphere: { sky: '#c9d4ff', ground: '#16110f', intensity: 0.35 },
   key: { position: [2.2, 3.2, 2.6] as const, intensity: 1.9, color: '#ffffff' },
@@ -104,6 +128,8 @@ export const SCREEN = {
   /** Shrinks the plane slightly so it never pokes through the bezel. */
   inset: 0.002,
   brightness: { idle: 0.78, hover: 1 },
+  /** Seconds the brightness takes to settle on hover. */
+  brightnessSmoothTime: 0.18,
   /** Label shown above the monitor on hover, and its height above the monitor's top (m). */
   hoverLabel: 'Enter System',
   /** The same cue on touch screens, where it stays visible. */
@@ -116,4 +142,34 @@ export const SCREEN = {
   boardHoverLabel: 'Want to draw?',
   boardTapLabel: 'Tap the board to draw',
   labelLift: 0.012,
+} as const;
+
+/**
+ * High-tier polish layered over the normal render (SceneEffects.tsx). Each part
+ * is gone by the time the camera reaches a screen, so the frame the desktop
+ * crossfades from is the plain render. Off for low tier, touch, reduced motion
+ * and, in development, `?fx=off`.
+ */
+export const EFFECTS = {
+  enabled: true,
+  /** Darkened corners (a CSS layer over the canvas), gone by this share of the flight into a screen. */
+  vignette: { opacity: 0.7, fadeBy: 0.5 },
+  /** A soft glow around the red LEDs. */
+  bloom: {
+    strength: 0.5,
+    /** Red level, and red above the other channels, that count as LED light (smoothstep edges). */
+    level: [0.78, 0.97],
+    purity: [0.6, 0.85],
+    /** The glow is blurred at this fraction of the canvas resolution. */
+    scale: 0.25,
+    fadeBy: 0.4,
+  },
+  /**
+   * Focus on the screen being flown into: the rest softens, up to `radius` (a
+   * fraction of the canvas height) at `falloff` beyond the screen's edge, and
+   * is sharp again by `endBy` of the flight.
+   */
+  focus: { radius: 0.004, falloff: 0.2, endBy: 0.85 },
+  /** Glow and vignette come back over this smooth time (s) after leaving a screen. */
+  returnTime: 0.45,
 } as const;

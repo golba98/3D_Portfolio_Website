@@ -1,5 +1,6 @@
-import { useLayoutEffect, useState, type CSSProperties } from 'react';
-import { motion } from 'framer-motion';
+import { useEffect, useLayoutEffect, useState, type CSSProperties } from 'react';
+import { MotionConfig, motion } from 'framer-motion';
+import { EASE } from '../../config/motion';
 import { desktopHash } from '../../app/desktopRoute';
 import { isAppId } from '../../apps/registry';
 import { PHONE_CONTAIN } from '../../config/cameraPoses';
@@ -7,6 +8,7 @@ import { TIMINGS } from '../../config/timings';
 import { useDetectedDevice, useEntryDevice } from '../../hooks/useEntryDevice';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { debugFlags } from '../../lib/debugFlags';
 import { useSceneLayout } from '../../store/sceneLayout';
 import { useWindows } from '../../store/windows';
 import { usePhone } from '../phone/phoneStore';
@@ -32,6 +34,17 @@ export default function Desktop() {
   const detected = touch ? opened.detected : liveDetected;
   const phoneScreen = useSceneLayout((s) => s.phoneScreen);
   const reducedMotion = useReducedMotion();
+  // Dev `?handoff`: stay invisible over the held 3D frame until a test reveals the desktop.
+  const [holding] = useState(() => debugFlags.holdHandoff());
+  const [held, setHeld] = useState(holding);
+  useEffect(() => {
+    if (!holding) return;
+    const hook = window as { __revealDesktop?: () => void };
+    hook.__revealDesktop = () => setHeld(false);
+    return () => {
+      delete hook.__revealDesktop;
+    };
+  }, [holding]);
   useLayoutEffect(() => {
     function applyRoute() {
       const [base, shell, id, arg] = location.hash.split('/');
@@ -76,21 +89,27 @@ export default function Desktop() {
     '--phone-frame-height': `${PHONE_CONTAIN.fill * 100}vh`,
   } as CSSProperties;
 
+  // framer-motion follows the reduced-motion setting here too: movement becomes a cut, and fades stay.
   return (
-    <motion.div
-      className={styles.desktop}
-      data-framed={framed || undefined}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: reducedMotion ? TIMINGS.reducedMotionFade : TIMINGS.desktopCrossfade, ease: 'easeOut' }}
-    >
-      {entry === 'monitor' ? (
-        <DesktopShell />
-      ) : (
-        <div className={framed ? styles.phoneFrame : styles.phoneFill} style={frameVars}>
-          <PhoneShell />
-        </div>
-      )}
-    </motion.div>
+    <MotionConfig reducedMotion="user">
+      <motion.div
+        className={styles.desktop}
+        data-framed={framed || undefined}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: held ? 0 : 1 }}
+        transition={{
+          duration: holding ? 0 : reducedMotion ? TIMINGS.reducedMotionFade : TIMINGS.desktopCrossfade,
+          ease: EASE.out,
+        }}
+      >
+        {entry === 'monitor' ? (
+          <DesktopShell />
+        ) : (
+          <div className={framed ? styles.phoneFrame : styles.phoneFill} style={frameVars}>
+            <PhoneShell />
+          </div>
+        )}
+      </motion.div>
+    </MotionConfig>
   );
 }

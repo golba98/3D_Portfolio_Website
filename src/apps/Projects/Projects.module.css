@@ -240,7 +240,7 @@
   border-radius: 14px;
   background: var(--desk-card);
   text-align: left;
-  transition: background 150ms;
+  transition: background var(--duration-fast) var(--ease-out);
 }
 
 .projectCard:hover {

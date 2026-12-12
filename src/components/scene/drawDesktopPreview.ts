@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { DESKTOP_THEME } from '../../config/theme';
+import { DESKTOP_SHORTCUT, DESKTOP_THEME } from '../../config/theme';
 import { MONITOR_FOCUS } from '../../config/cameraPoses';
 import { SCREEN } from '../../config/scene';
 import { APPS } from '../../apps/registry';
@@ -12,6 +12,8 @@ export interface PreviewImages {
   wallpaper: HTMLImageElement | null;
   /** One per entry in APPS, in the same order; null until loaded. */
   icons: readonly (HTMLImageElement | null)[];
+  /** The "View projects" shortcut's icon. */
+  shortcut: HTMLImageElement | null;
 }
 
 /** A size in CSS pixels. */
@@ -29,6 +31,40 @@ export interface PreviewLayout {
 
 /** Stand-in for tall windows that still get the floating desktop (a portrait tablet, say). */
 const REFERENCE_VIEWPORT: Size = { width: 1920, height: 1080 };
+
+const MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform || navigator.userAgent);
+
+/**
+ * A canvas font that looks like the DOM's text at `weight`. Measure layout with
+ * `exact` set: the lighter macOS weight is also narrower.
+ */
+function font(weight: number, size: number, exact = false): string {
+  const shift = MAC && !exact ? DESKTOP_THEME.macTextWeightShift : 0;
+  return `${weight + shift} ${size}px ${DESKTOP_THEME.fontSans}`;
+}
+
+/**
+ * Text centred on `x`, with digits on equal advances like the DOM's
+ * `font-variant-numeric: tabular-nums` (canvas has no such setting).
+ */
+function fillTabular(ctx: CanvasRenderingContext2D, text: string, x: number, y: number): void {
+  const digit = Math.max(...'0123456789'.split('').map((d) => ctx.measureText(d).width));
+  const runs = text.match(/\d|\D+/g) ?? [];
+  const width = runs.reduce((sum, run) => sum + (/\d/.test(run) ? digit : ctx.measureText(run).width), 0);
+  const align = ctx.textAlign;
+  ctx.textAlign = 'left';
+  let left = x - width / 2;
+  for (const run of runs) {
+    if (/\d/.test(run)) {
+      ctx.fillText(run, left + (digit - ctx.measureText(run).width) / 2, y);
+      left += digit;
+    } else {
+      ctx.fillText(run, left, y);
+      left += ctx.measureText(run).width;
+    }
+  }
+  ctx.textAlign = align;
+}
 
 /**
  * How big (in the window's CSS pixels) a display's preview plane is once the
@@ -98,11 +134,10 @@ export function drawDesktopPreview(
   ctx.fill();
   ctx.globalAlpha = 1;
   ctx.textBaseline = 'middle';
-  ctx.font = `700 13px ${t.fontSans}`;
+  ctx.font = font(700, 13);
   ctx.textAlign = 'left';
   ctx.fillText('Places', 83, mid);
-  ctx.textAlign = 'center';
-  ctx.fillText(formatTopBarClock(now), vp.width / 2, mid);
+  fillTabular(ctx, formatTopBarClock(now), vp.width / 2, mid);
 
   // Status icons (StatusMenu.module.css): 16px, 8px apart, the last one 18px from the right edge.
   ctx.strokeStyle = t.fg;
@@ -116,6 +151,20 @@ export function drawDesktopPreview(
     ctx.stroke(new Path2D(ICON_PATHS[name]));
     ctx.restore();
   });
+
+  // "View projects" (DesktopShell.module.css .shortcut): 20px into the
+  // workspace, 10px padding, the icon above a 13px label (line height 1.5), 6px apart.
+  const { iconSize } = DESKTOP_SHORTCUT;
+  ctx.font = font(400, 13, true);
+  const labelWidth = ctx.measureText(DESKTOP_SHORTCUT.label).width;
+  ctx.font = font(400, 13);
+  const column = Math.max(iconSize, labelWidth);
+  const left = 20 + 10;
+  const top = 32 + 20 + 10;
+  if (images.shortcut) ctx.drawImage(images.shortcut, left + (column - iconSize) / 2, top, iconSize, iconSize);
+  ctx.fillStyle = t.fg;
+  ctx.textAlign = 'center';
+  ctx.fillText(DESKTOP_SHORTCUT.label, left + column / 2, top + iconSize + 6 + (13 * 1.5) / 2);
 
   // Dock (Dock.module.css): 56px icons in 64px buttons, 8px gaps, 10px
   // padding, 1px border, 12px off the bottom; then a separator and "Show apps".
@@ -132,6 +181,11 @@ export function drawDesktopPreview(
   roundRect(ctx, dockX, dockY, dockW, dockH, 24);
   ctx.fillStyle = 'rgba(30,30,30,0.82)';
   ctx.fill();
+  // Its 1px border, drawn inside the edge like CSS's.
+  roundRect(ctx, dockX + 0.5, dockY + 0.5, dockW - 1, dockH - 1, 23.5);
+  ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
 
   const inset = (cell - icon) / 2;
   APPS.forEach((_, i) => {

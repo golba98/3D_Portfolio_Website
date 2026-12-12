@@ -83,6 +83,15 @@
   opacity: 0.5;
 }
 
+/* Dim and brighten with the window's focus, alongside its shadow. */
+.title,
+.start,
+.end > :not(.control) {
+  transition:
+    opacity var(--duration-base) var(--ease-out),
+    background var(--duration-fast) var(--ease-out);
+}
+
 /* Header-bar buttons are flat until hovered. */
 .button {
   display: inline-flex;

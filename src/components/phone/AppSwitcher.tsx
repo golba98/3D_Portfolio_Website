@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { motion } from 'framer-motion';
+import { EASE, PHONE_MOTION } from '../../config/motion';
 import { getApp } from '../../apps/registry';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -42,7 +43,7 @@ export function AppSwitcher() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.2 }}
+      transition={{ duration: PHONE_MOTION.switcherFade }}
       onClick={(event) => {
         if (event.target === event.currentTarget || event.target === strip.current) close();
       }}
@@ -53,7 +54,7 @@ export function AppSwitcher() {
           className={styles.cards}
           initial={{ scale: reducedMotion ? 1 : 1.08 }}
           animate={{ scale: 1 }}
-          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: PHONE_MOTION.switcherZoom, ease: EASE.out }}
         >
           {running.map((app, index) => (
             <Card

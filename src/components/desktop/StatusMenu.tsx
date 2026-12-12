@@ -1,5 +1,6 @@
 import { useId, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { TRANSITION } from '../../config/motion';
 import { profile } from '../../data/profile';
 import { usePopover } from '../../hooks/usePopover';
 import { Icon } from '../icons/Icon';
@@ -35,7 +36,7 @@ export function StatusMenu() {
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.14 }}
+            transition={TRANSITION.popover}
           >
             <div className={styles.identity}>
               <span className={styles.avatar} aria-hidden="true">

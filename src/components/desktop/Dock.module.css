@@ -12,8 +12,8 @@
   backdrop-filter: blur(20px) saturate(1.2);
   box-shadow: 0 10px 32px rgb(0 0 0 / 0.5);
   transition:
-    transform var(--duration-slow) var(--ease-out),
-    opacity var(--duration-slow) var(--ease-out);
+    transform var(--spring-window-duration) var(--spring-window),
+    opacity var(--duration-base) var(--ease-out);
 }
 
 /* Intellihide: out of the way of maximised, tiled and overlapping windows. */
@@ -66,8 +66,25 @@
   background: rgb(255 255 255 / 0.1);
 }
 
-/* Running indicator: one small dot under the icon, focused or not. */
-.item[data-running='true']::after {
+/* The icon under the pointer rises and grows on the dock spring; its neighbours follow a little. */
+.item > :first-child {
+  transform-origin: 50% 100%;
+  transition: transform var(--spring-dock-duration) var(--spring-dock);
+}
+
+@media (hover: hover) {
+  .list > li:hover > .item > :first-child {
+    transform: translateY(calc(-1 * var(--dock-hover-lift))) scale(var(--dock-hover-scale));
+  }
+
+  .list > li:has(+ li:hover) > .item > :first-child,
+  .list > li:hover + li > .item > :first-child {
+    transform: translateY(calc(-1 * var(--dock-near-lift))) scale(var(--dock-near-scale));
+  }
+}
+
+/* Running indicator: one small dot under the icon, focused or not. It grows in and fades out. */
+.item::after {
   content: '';
   position: absolute;
   bottom: -5px;
@@ -76,7 +93,16 @@
   height: 5px;
   border-radius: 50%;
   background: var(--desk-fg);
-  transform: translateX(-50%);
+  opacity: 0;
+  transform: translateX(-50%) scale(0.4);
+  transition:
+    opacity var(--duration-base) var(--ease-out),
+    transform var(--spring-dock-duration) var(--spring-dock);
+}
+
+.item[data-running='true']::after {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
 }
 
 /* GNOME's dash label: the app name in a dark pill above the icon, on hover. */
@@ -102,11 +128,13 @@
     transform var(--duration-fast) var(--ease-out);
 }
 
+/* The name waits a moment before showing, and goes at once. */
 .item:hover .label,
 .item:focus-visible .label {
   opacity: 1;
   transform: translate(-50%, 0);
-  transition-delay: 150ms;
+  transition-duration: var(--duration-base);
+  transition-delay: var(--delay-label);
 }
 
 .separator {

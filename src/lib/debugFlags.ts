@@ -16,4 +16,11 @@ export const debugFlags = {
   forceFallback: (): boolean => hasFlag('fallback'),
   /** `?pose=introSide|presentation|monitorFocus|phoneFocus` holds the camera there, for tuning config/cameraPoses.ts. */
   heldPose: (): string | null => flagValue('pose'),
+  /** `?fx=off` turns the high-tier scene effects off (config/scene.ts EFFECTS). */
+  noEffects: (): boolean => flagValue('fx') === 'off',
+  /**
+   * `?handoff` holds the 3D screen and an invisible desktop after entering the
+   * monitor, until `window.__revealDesktop()`, so tests can compare the two frames.
+   */
+  holdHandoff: (): boolean => hasFlag('handoff'),
 };
