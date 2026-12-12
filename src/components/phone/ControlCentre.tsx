@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
+import { PHONE_MOTION, EASE } from '../../config/motion';
 import { profile } from '../../data/profile';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -53,7 +54,7 @@ export function ControlCentre() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: reducedMotion ? 0 : 0.22 }}
+      transition={{ duration: reducedMotion ? 0 : PHONE_MOTION.controlFade }}
       {...swipe}
       onPointerDown={(event) => {
         swipe.onPointerDown(event);
@@ -69,7 +70,7 @@ export function ControlCentre() {
         initial={{ y: reducedMotion ? 0 : -24, scale: reducedMotion ? 1 : 0.96 }}
         animate={{ y: 0, scale: 1 }}
         exit={{ y: reducedMotion ? 0 : -24, scale: reducedMotion ? 1 : 0.96 }}
-        transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: PHONE_MOTION.controlPanel, ease: EASE.out }}
         style={drag ? { translate: `0 ${drag}px` } : undefined}
         onPointerDown={(event) => {
           if (event.target === event.currentTarget) close();

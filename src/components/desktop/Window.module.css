@@ -1,46 +1,75 @@
+/*
+  Geometry changes don't transition: useWindowMotion lays a window out once at
+  its new size and animates it there by transform (origin top-left).
+*/
 .window {
   position: absolute;
-  display: flex;
-  flex-direction: column;
   min-width: 0;
   border-radius: var(--radius-window);
-  background: var(--desk-window);
-  /* libadwaita's dark window outline, then the GNOME Shell drop shadow. */
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.07),
-    var(--shadow-window-inactive);
-  overflow: hidden;
+  /* The GNOME Shell drop shadow; the focused window's extra depth fades in on ::after. */
+  box-shadow: var(--shadow-window-inactive);
   outline: none;
-  transition:
-    left var(--duration-slow) var(--ease-out),
-    top var(--duration-slow) var(--ease-out),
-    width var(--duration-slow) var(--ease-out),
-    height var(--duration-slow) var(--ease-out),
-    border-radius var(--duration-slow) var(--ease-out),
-    box-shadow var(--duration-base) var(--ease-out);
+  transform-origin: 0 0;
 }
 
-.window[data-focused='true'] {
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.07),
-    var(--shadow-window);
+/* Its own layer, so focus changes fade the shadow instead of repainting it. */
+.window::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: var(--shadow-window-focus);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-base) var(--ease-out);
+}
+
+.window[data-focused='true']::after,
+.window:focus-visible::after {
+  opacity: 1;
 }
 
 .window[data-interacting='true'] {
-  transition: box-shadow var(--duration-base) var(--ease-out);
   user-select: none;
 }
 
-.window:focus-visible {
-  box-shadow:
-    inset 0 0 0 2px color-mix(in srgb, var(--desk-accent) 50%, transparent),
-    var(--shadow-window);
+/* The window's body, clipped to its rounded corners. */
+.surface {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--desk-window);
+  /* libadwaita's window outline: light on dark, dark on light. */
+  box-shadow: var(--desk-window-outline);
+  overflow: hidden;
+}
+
+.window:focus-visible > .surface {
+  box-shadow: inset 0 0 0 2px var(--desk-focus);
+}
+
+/* Counter-scaled while the frame reshapes, so the contents zoom evenly. */
+.zoom {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  transform-origin: 0 0;
 }
 
 /* kitty: flat dark title strip, left-aligned title, bare maximise/close glyphs, black body. */
 .window[data-chrome='kitty'] {
   border-radius: 12px;
+}
+
+.window[data-chrome='kitty'] > .surface {
   background: var(--term-bg);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+}
+
+.control:focus-visible {
+  outline: 2px solid var(--desk-accent-on-dark);
+  outline-offset: -2px;
 }
 
 .titlebar {
@@ -66,6 +95,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   pointer-events: none;
+  transition: color var(--duration-base) var(--ease-out);
 }
 
 .window:not([data-focused='true']) .title {
@@ -157,11 +187,21 @@
   cursor: nesw-resize;
 }
 
-/* Maximised, tiled and fullscreen windows are square, like GNOME's (after the kitty rules, which round the corners). */
-.window:is([data-mode='maximized'], [data-mode='tiled-left'], [data-mode='tiled-right'], [data-mode='fullscreen']) {
+/*
+  Maximised, tiled and fullscreen windows are square, like GNOME's (after the
+  kitty rules, which round the corners). A minimised window keeps the layout
+  it will come back to.
+*/
+.window:is(
+  [data-layout='maximized'],
+  [data-layout='tiled-left'],
+  [data-layout='tiled-right'],
+  [data-layout='fullscreen']
+) {
   border-radius: 0;
 }
 
-.window[data-mode='fullscreen'] {
+.window[data-layout='fullscreen'],
+.window[data-layout='fullscreen']::after {
   box-shadow: none;
 }

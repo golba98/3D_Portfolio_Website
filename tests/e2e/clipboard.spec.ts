@@ -13,7 +13,7 @@ for (const action of [
     projectTitle: installProject.title,
   },
 ]) {
-  test(`${action.button}: repeated copies keep feedback until the latest timeout`, async ({ page }) => {
+  test(`${action.button}: repeated copies keep the toast until the latest timeout`, async ({ page }) => {
     await page.addInitScript(() => {
       let copiedText = '';
       Object.defineProperty(navigator, 'clipboard', {
@@ -28,23 +28,27 @@ for (const action of [
 
     await page.goto(`/#/desktop/${action.app}`);
     if (action.projectTitle) {
-      await page.getByRole('button', { name: new RegExp(`^${action.projectTitle}`) }).click();
+      await page.getByRole('link', { name: `Explore ${action.projectTitle}`, exact: true }).click();
     }
     const button = page.getByRole('button', { name: action.button });
     await expect(button).toBeVisible();
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
     await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
 
-    const feedback = button.locator('[aria-live="polite"]');
+    // A desktop window confirms with a toast, which stays until the latest copy's timeout.
+    const toast = page.getByRole('status').filter({ hasText: 'Copied to clipboard' });
     await button.click();
-    await expect(feedback).toHaveText('Copied');
+    await expect(toast).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(action.text);
 
+    const dismiss = page.getByRole('button', { name: 'Dismiss' });
     await page.clock.runFor(1200);
     await button.click();
-    await page.clock.runFor(700);
-    await expect(feedback).toHaveText('Copied');
-    await page.clock.runFor(1200);
-    await expect(feedback).toHaveText('');
+    await page.clock.runFor(3000);
+    await expect(toast).toBeVisible();
+    await expect(dismiss).toHaveCount(1);
+    // Past the latest timeout no toast is left live (the leaving ones are hidden while they slide away).
+    await page.clock.runFor(1500);
+    await expect(dismiss).toHaveCount(0);
   });
 }

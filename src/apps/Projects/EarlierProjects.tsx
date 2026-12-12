@@ -1,6 +1,6 @@
 import { earlierProjects } from '../../data/projects';
-import { ActionRow } from '../shared/ActionRow';
-import ui from '../shared/ui.module.css';
+import { ActionRow } from '../../components/adw/ActionRow';
+import ui from '../../components/adw/adw.module.css';
 
 export function EarlierProjects() {
   return (

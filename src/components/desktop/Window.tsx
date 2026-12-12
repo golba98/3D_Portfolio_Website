@@ -6,16 +6,19 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
-import { motion } from 'framer-motion';
 import { getApp } from '../../apps/registry';
-import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { customisation } from '../../config/customisation';
 import { isEditableTarget } from '../../lib/dom';
 import { MIN_WINDOW_SIZE, WORKSPACE_INSETS, useWindows } from '../../store/windows';
 import type { Bounds, DesktopWindow, SnapTarget } from '../../types/windows';
 import { AppFrameContext, type WindowFrame } from '../adw/frame';
+import { ToastOverlay } from '../adw/Toast';
 import { Icon } from '../icons/Icon';
+import { IconSubstituteContext } from '../icons/iconSubstitute';
 import { AppHost } from './AppHost';
+import { useWindowMotion } from './useWindowMotion';
 import { WindowMenu } from './WindowMenu';
+import { layoutStyle } from './windowMotion';
 import styles from './Window.module.css';
 
 type Edge = 'e' | 's' | 'w' | 'se' | 'sw';
@@ -26,6 +29,14 @@ const PULL_OUT_DISTANCE = 8;
 const DRAG_THRESHOLD = 3;
 /** How close to a screen edge the pointer must be to snap. */
 const SNAP_EDGE = 4;
+
+/**
+ * Stacking: fullscreen sits above the top bar (1000) and the dock (900). In
+ * Activities, windows sit just above its panel (Overview.module.css: 950, or
+ * 2100 over a fullscreen window), in their usual order.
+ */
+const FULLSCREEN_LAYER = 2000;
+const OVERVIEW_LAYER = { normal: 960, overFullscreen: 2110 };
 
 /** Where a window dragged to this pointer position would snap to, like GNOME's edge tiling. */
 function snapTargetAt(x: number, y: number): SnapTarget | null {
@@ -47,6 +58,9 @@ interface WindowProps {
 export function Window({ win }: WindowProps) {
   const app = getApp(win.appId);
   const focused = useWindows((s) => s.focusedId === win.id);
+  const overview = useWindows((s) => s.overviewOpen);
+  const overFullscreen = useWindows((s) => s.windows.some((w) => w.mode === 'fullscreen'));
+  const rank = useWindows((s) => s.windows.filter((w) => w.z < win.z).length);
   const {
     focus,
     close,
@@ -63,11 +77,14 @@ export function Window({ win }: WindowProps) {
   } = useWindows.getState();
   const setTitle = useCallback((title: string) => useWindows.getState().setTitle(win.id, title), [win.id]);
   const title = win.title ?? app.title;
-  const kitty = app.chrome === 'kitty';
-  const reducedMotion = useReducedMotion();
+  // Without my kitty setup the terminal is a libadwaita app like the rest (Console's look).
+  const kitty = app.chrome === 'kitty' && customisation.kittyTerminal;
+  const chrome = kitty ? 'kitty' : 'adwaita';
   const [interacting, setInteracting] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const section = useRef<HTMLElement>(null);
+  const surface = useRef<HTMLDivElement>(null);
+  const zoom = useRef<HTMLDivElement>(null);
 
   const { mode } = win;
   const minimized = mode === 'minimized';
@@ -75,6 +92,9 @@ export function Window({ win }: WindowProps) {
   /** Maximised, tiled or fullscreen: square corners, no resize edges. */
   const docked = mode !== 'normal' && !minimized;
   const restorable = mode === 'maximized' || mode === 'tiled-left' || mode === 'tiled-right';
+  /** Minimised windows keep the layout they'll come back to, so restoring doesn't reflow them. */
+  const laidOut = minimized ? (win.restoreMode ?? 'normal') : mode;
+  useWindowMotion(win, section, surface, zoom, interacting);
 
   // Move keyboard focus into a window when it comes to the front.
   useEffect(() => {
@@ -181,42 +201,26 @@ export function Window({ win }: WindowProps) {
       handle.addEventListener('pointercancel', onUp);
     };
 
-  const geometry =
-    mode === 'maximized'
-      ? { left: 0, top: 0, width: '100%', height: '100%' }
-      : mode === 'tiled-left'
-        ? { left: 0, top: 0, width: '50%', height: '100%' }
-        : mode === 'tiled-right'
-          ? { left: '50%', top: 0, width: '50%', height: '100%' }
-          : fullscreen
-            ? {
-                left: 0,
-                top: 'calc(-1 * var(--topbar-height))',
-                width: '100%',
-                height: 'calc(100% + var(--topbar-height))',
-              }
-            : { left: win.bounds.x, top: win.bounds.y, width: win.bounds.width, height: win.bounds.height };
-
-  const duration = reducedMotion ? 0 : 0.2;
+  const layer = overview
+    ? (overFullscreen ? OVERVIEW_LAYER.overFullscreen : OVERVIEW_LAYER.normal) + rank
+    : fullscreen
+      ? FULLSCREEN_LAYER
+      : win.z;
 
   return (
-    <motion.section
+    <section
       ref={section}
       className={styles.window}
       data-focused={focused}
-      data-chrome={app.chrome}
+      data-chrome={kitty ? 'kitty' : undefined}
       data-mode={mode}
+      data-layout={laidOut}
       data-interacting={interacting}
       aria-label={app.title}
       aria-hidden={minimized || undefined}
       inert={minimized}
       tabIndex={-1}
-      // Fullscreen sits above the top bar (1000) and the dock (900).
-      style={{ ...geometry, zIndex: fullscreen ? 2000 : win.z }}
-      initial={{ opacity: 0, scale: 0.94, y: 10 }}
-      animate={minimized ? { opacity: 0, scale: 0.86, y: 120 } : { opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.94, transition: { duration: duration * 0.8 } }}
-      transition={{ duration, ease: [0.22, 1, 0.36, 1] }}
+      style={{ ...layoutStyle(laidOut, win.bounds), zIndex: layer }}
       onKeyDown={(event) => {
         if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {
           if (isEditableTarget(event.target)) return;
@@ -228,38 +232,47 @@ export function Window({ win }: WindowProps) {
       onPointerDownCapture={() => focus(win.id)}
       onFocusCapture={() => focus(win.id)}
     >
-      {kitty && !fullscreen && (
-        <header
-          className={styles.titlebar}
-          onPointerDown={startDrag}
-          onDoubleClick={(e) => !(e.target as HTMLElement).closest('button') && frame.toggleMaximize()}
-          onContextMenu={openMenu}
-        >
-          <h2 className={styles.title}>{title}</h2>
-          <button
-            type="button"
-            className={styles.control}
-            aria-label={restorable ? `Restore ${app.title}` : `Maximise ${app.title}`}
-            title={restorable ? 'Restore' : 'Maximise'}
-            onClick={() => (restorable ? restore(win.id) : toggleMaximize(win.id))}
-          >
-            <Icon name={restorable ? 'restore' : 'maximize'} size={15} strokeWidth={1.6} />
-          </button>
-          <button
-            type="button"
-            className={styles.control}
-            aria-label={`Close ${app.title}`}
-            title="Close"
-            onClick={() => close(win.id)}
-          >
-            <Icon name="close" size={16} strokeWidth={1.6} />
-          </button>
-        </header>
-      )}
-      <div className={styles.content} data-chrome={app.chrome ?? 'adwaita'}>
-        <AppFrameContext.Provider value={frame}>
-          <AppHost key={win.openCount} appId={win.appId} arg={win.arg} openApp={open} setTitle={setTitle} />
-        </AppFrameContext.Provider>
+      <div ref={surface} className={styles.surface}>
+        <div ref={zoom} className={styles.zoom}>
+          {kitty && !fullscreen && (
+            // kitty draws its own plain glyphs, not the icon theme's.
+            <IconSubstituteContext.Provider value={null}>
+              <header
+                className={styles.titlebar}
+                onPointerDown={startDrag}
+                onDoubleClick={(e) => !(e.target as HTMLElement).closest('button') && frame.toggleMaximize()}
+                onContextMenu={openMenu}
+              >
+                <h2 className={styles.title}>{title}</h2>
+                <button
+                  type="button"
+                  className={styles.control}
+                  aria-label={restorable ? `Restore ${app.title}` : `Maximise ${app.title}`}
+                  title={restorable ? 'Restore' : 'Maximise'}
+                  onClick={() => (restorable ? restore(win.id) : toggleMaximize(win.id))}
+                >
+                  <Icon name={restorable ? 'restore' : 'maximize'} size={15} strokeWidth={1.6} />
+                </button>
+                <button
+                  type="button"
+                  className={styles.control}
+                  aria-label={`Close ${app.title}`}
+                  title="Close"
+                  onClick={() => close(win.id)}
+                >
+                  <Icon name="close" size={16} strokeWidth={1.6} />
+                </button>
+              </header>
+            </IconSubstituteContext.Provider>
+          )}
+          <div className={styles.content} data-chrome={chrome}>
+            <AppFrameContext.Provider value={frame}>
+              <ToastOverlay>
+                <AppHost key={win.openCount} appId={win.appId} arg={win.arg} openApp={open} setTitle={setTitle} />
+              </ToastOverlay>
+            </AppFrameContext.Provider>
+          </div>
+        </div>
       </div>
       {!docked &&
         EDGES.map((edge) => (
@@ -290,6 +303,6 @@ export function Window({ win }: WindowProps) {
           }}
         />
       )}
-    </motion.section>
+    </section>
   );
 }

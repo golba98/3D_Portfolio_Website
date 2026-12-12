@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { TRANSITION } from '../../config/motion';
 import { useWindows } from '../../store/windows';
 import styles from './FullscreenSupport.module.css';
 
@@ -56,7 +57,7 @@ export function FullscreenSupport() {
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.2 }}
+          transition={TRANSITION.fade}
         >
           Press <kbd>Esc</kbd> to exit full screen
         </motion.p>

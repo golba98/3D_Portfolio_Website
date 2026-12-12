@@ -10,8 +10,17 @@
   touch-action: none;
 }
 
+/* Scene effects' vignette: SceneEffects sets its opacity, which is 0 by the time a screen is reached. */
+.vignette {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 78% 72% at 50% 48%, transparent 52%, rgb(0 0 0 / 0.5) 100%);
+}
+
 /* Stay visible under the desktop while it crossfades in, then get out of the way. */
-.world[data-phase='desktop'] {
+.world[data-phase='desktop']:not([data-hold]) {
   visibility: hidden;
-  transition: visibility 0s linear 0.6s;
+  transition: visibility 0s linear var(--world-hide-delay);
 }

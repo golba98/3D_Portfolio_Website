@@ -24,3 +24,17 @@
 .note {
   margin-top: 10px;
 }
+
+.settings {
+  display: contents;
+}
+
+.logo {
+  display: grid;
+  place-items: center;
+  padding: 12px 0 30px;
+}
+
+.value {
+  color: var(--desk-fg-muted);
+}

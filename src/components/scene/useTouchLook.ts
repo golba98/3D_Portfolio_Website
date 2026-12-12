@@ -3,7 +3,15 @@ import { useThree } from '@react-three/fiber';
 import { MathUtils, PerspectiveCamera } from 'three';
 import { poseFor } from '../../lib/cameraMath';
 import { clamp } from '../../lib/math';
-import { clampLook, look, useLookStops } from '../../lib/touchLook';
+import {
+  clampLookLens,
+  look,
+  panRange,
+  releaseLook,
+  rubberBand,
+  unRubberBand,
+  useLookStops,
+} from '../../lib/touchLook';
 
 /** Movement before a touch counts as a drag rather than a tap. */
 const DRAG_SLOP = 8;
@@ -45,8 +53,8 @@ const spreadOf = (points: Pointer[]): number => {
 /**
  * Touch controls for the 3D desk while exploring: one finger slides the
  * camera along the desk (and tilts it a little), two fingers pinch to zoom.
- * The desk follows the finger, like a map. Mouse input is left to the pointer
- * parallax.
+ * The desk follows the finger, like a map, and stretches past either end.
+ * Mouse input is left to the pointer parallax.
  */
 export function useTouchLook(active: boolean): void {
   const gl = useThree((s) => s.gl);
@@ -76,7 +84,10 @@ export function useTouchLook(active: boolean): void {
     const begin = (): void => {
       const points = [...pointers.values()];
       const mid = midpoint(points);
-      gesture = { pan: look.pan, zoom: look.zoom, pitch: look.pitch, x: mid.x, y: mid.y, spread: spreadOf(points) };
+      const stops = useLookStops.getState().stops;
+      // Continue from where an overscrolled view is shown, not from the end of the range.
+      const pan = stops ? unRubberBand(look.pan, panRange(stops)) : look.pan;
+      gesture = { pan, zoom: look.zoom, pitch: look.pitch, x: mid.x, y: mid.y, spread: spreadOf(points) };
     };
 
     const onDown = (event: PointerEvent): void => {
@@ -85,8 +96,10 @@ export function useTouchLook(active: boolean): void {
         return;
       }
       if (pointers.size === 0) {
+        // A finger on the glass catches a flick or a settle where it is.
         look.dragged = false;
         look.velocity = 0;
+        look.settle = null;
         velocity = 0;
         pinched = false;
       }
@@ -112,12 +125,14 @@ export function useTouchLook(active: boolean): void {
       }
 
       // The desk follows the finger: dragging right slides the camera left.
-      look.pan = gesture.pan - dx * metresPerPixel();
+      const stops = useLookStops.getState().stops;
+      const pan = gesture.pan - dx * metresPerPixel();
+      look.pan = stops ? rubberBand(pan, panRange(stops)) : pan;
       look.pitch = gesture.pitch - dy * PITCH_PER_PX;
       if (points.length >= 2 && gesture.spread > 0) {
         look.zoom = (gesture.zoom * gesture.spread) / Math.max(spreadOf(points), 1);
       }
-      clampLook(useLookStops.getState().stops);
+      clampLookLens();
       getThree().invalidate();
 
       const dt = event.timeStamp - sample.t;
@@ -140,7 +155,7 @@ export function useTouchLook(active: boolean): void {
       getThree().invalidate();
       if (look.dragging) {
         const stopped = event.timeStamp - sample.t > FLING_WINDOW_MS;
-        look.velocity = pinched || stopped ? 0 : velocity;
+        releaseLook(pinched || stopped ? 0 : velocity, useLookStops.getState().stops);
       }
       look.dragging = false;
     };
@@ -157,6 +172,7 @@ export function useTouchLook(active: boolean): void {
       look.dragging = false;
       look.dragged = false;
       look.velocity = 0;
+      look.settle = null;
     };
   }, [active, gl, getThree]);
 }

@@ -1,11 +1,11 @@
-/* AdwHeaderBar, dark: 46px, headerbar colour, a shade line underneath. */
+/* AdwHeaderBar: 47px, headerbar colour, a shade line underneath. */
 .headerbar {
   display: grid;
   grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   grid-template-areas: 'start title end';
   align-items: center;
   flex: none;
-  min-height: 46px;
+  min-height: 47px;
   padding: 6px;
   background: var(--desk-headerbar);
   box-shadow: inset 0 -1px var(--desk-headerbar-shade);
@@ -56,7 +56,7 @@
 }
 
 /* Title widgets (a path bar, say) are still clickable. */
-.title :is(button, a) {
+.title :is(button, a, input) {
   pointer-events: auto;
 }
 
@@ -81,6 +81,15 @@
 .headerbar[data-backdrop='true'] .start,
 .headerbar[data-backdrop='true'] .end > :not(.control) {
   opacity: 0.5;
+}
+
+/* Dim and brighten with the window's focus, alongside its shadow. */
+.title,
+.start,
+.end > :not(.control) {
+  transition:
+    opacity var(--duration-base) var(--ease-out),
+    background var(--duration-fast) var(--ease-out);
 }
 
 /* Header-bar buttons are flat until hovered. */
@@ -128,8 +137,8 @@
 
 .button:focus-visible,
 .control:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--desk-accent) 50%, transparent);
-  outline-offset: 1px;
+  outline: 2px solid var(--desk-focus, color-mix(in srgb, var(--desk-accent) 50%, transparent));
+  outline-offset: -2px;
 }
 
 /* Window controls: 24px circles, 12px apart, like libadwaita's. */
@@ -157,7 +166,7 @@
 }
 
 .control:active {
-  background: rgb(255 255 255 / 0.3);
+  background: var(--desk-button-active);
 }
 
 /* Touch screens: fingers need 44px targets, and there's no hover to hint at them. */
@@ -247,4 +256,8 @@
 
 .headerbar[data-platform='ios'] .button[data-suggested]:hover {
   background: transparent;
+}
+
+.headerbar[data-platform='ios'] .button:focus-visible {
+  outline-offset: 1px;
 }

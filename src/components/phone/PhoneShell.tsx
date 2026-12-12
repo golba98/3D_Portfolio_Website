@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, animate, motion, useMotionValue, type MotionValue } from 'framer-motion';
+import { EASE, PHONE_MOTION } from '../../config/motion';
 import { getApp } from '../../apps/registry';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useSwipe } from '../../hooks/useSwipe';
@@ -106,7 +107,7 @@ function AppLayer({ app, visible, edgeX }: AppLayerProps) {
         shown: { opacity: 1, scale: 1, borderRadius: 0, visibility: 'visible' },
         hidden: { opacity: 0, scale: shrink, borderRadius: 32, transitionEnd: { visibility: 'hidden' } },
       }}
-      transition={{ duration: reducedMotion ? 0.15 : 0.3, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: reducedMotion ? PHONE_MOTION.appReduced : PHONE_MOTION.app, ease: EASE.out }}
       // Hidden layers can't take focus, so it moves in once the app has grown in.
       onAnimationComplete={(definition) => {
         if (definition === 'shown' && !section.current?.contains(document.activeElement))
@@ -138,7 +139,7 @@ const BACK_DISTANCE = 90;
 function EdgeSwipe({ offset }: { offset: MotionValue<number> }) {
   const reducedMotion = useReducedMotion();
   const settle = (): void => {
-    void animate(offset, 0, { duration: reducedMotion ? 0 : 0.25, ease: [0.22, 1, 0.36, 1] });
+    void animate(offset, 0, { duration: reducedMotion ? 0 : PHONE_MOTION.release, ease: EASE.out });
   };
   const swipe = useSwipe({
     axis: 'x',

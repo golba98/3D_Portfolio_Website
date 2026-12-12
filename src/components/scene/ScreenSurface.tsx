@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { easing } from 'maath';
 import type { MeshBasicMaterial } from 'three';
 import { SCREEN } from '../../config/scene';
+import { stepScalar } from '../../lib/cameraMotion';
+import { springFromSmoothTime } from '../../lib/spring';
 import type { ScreenRect } from '../../types/scene';
 import { frameStep } from './frameStep';
 import { surfacePlacement } from './surfacePlacement';
 import { useDesktopPreviewTexture } from './useDesktopPreviewTexture';
+
+const FADE = springFromSmoothTime(SCREEN.brightnessSmoothTime);
 
 interface ScreenSurfaceProps {
   screen: ScreenRect;
@@ -21,7 +24,7 @@ interface ScreenSurfaceProps {
 export function ScreenSurface({ screen, brightness }: ScreenSurfaceProps) {
   const texture = useDesktopPreviewTexture(screen);
   const material = useRef<MeshBasicMaterial>(null);
-  const level = useRef({ value: brightness });
+  const level = useRef({ value: brightness, velocity: 0 });
   const fading = useRef(false);
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => invalidate(), [brightness, invalidate]);
@@ -30,7 +33,7 @@ export function ScreenSurface({ screen, brightness }: ScreenSurfaceProps) {
 
   useFrame(({ frameloop }, frameDelta) => {
     const delta = frameStep(frameDelta, frameloop, !fading.current);
-    fading.current = easing.damp(level.current, 'value', brightness, 0.18, delta);
+    fading.current = stepScalar(FADE, level.current, brightness, delta, 1e-3);
     if (fading.current) invalidate();
     material.current?.color.setScalar(level.current.value);
   });

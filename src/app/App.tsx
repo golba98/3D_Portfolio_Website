@@ -8,11 +8,17 @@ import { profile } from '../data/profile';
 import { SkipLink } from '../components/ui/SkipLink';
 import { Fallback } from '../components/ui/Fallback';
 import { useHashSync } from './useHashSync';
+import { isCompactScreen } from '../hooks/useIsCompact';
+import { preloadShell } from '../components/desktop/shellLoader';
 
 // Both experiences are split out so a #/desktop deep link never downloads
-// three.js, and the 3D landing never waits on desktop app code.
+// three.js, and the 3D landing never waits on desktop app code. The shell
+// (GNOME or the phone's) is fetched alongside, not after.
 const World = lazy(() => import('../components/scene/World'));
-const loadDesktop = () => import('../components/desktop/Desktop');
+const loadDesktop = () => {
+  preloadShell(useExperience.getState().entryOverride ?? (isCompactScreen() ? 'phone' : 'monitor'));
+  return import('../components/desktop/Desktop');
+};
 const Desktop = lazy(loadDesktop);
 
 export function App() {
@@ -32,6 +38,11 @@ export function App() {
   useEffect(() => {
     if (phase === 'exploring') void loadDesktop().catch(() => undefined);
   }, [phase]);
+  // Choosing the other device in the room: its shell loads during the camera's flight.
+  const entryOverride = useExperience((s) => s.entryOverride);
+  useEffect(() => {
+    if (entryOverride) preloadShell(entryOverride);
+  }, [entryOverride]);
 
   return (
     <>

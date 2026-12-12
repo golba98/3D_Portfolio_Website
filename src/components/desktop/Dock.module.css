@@ -1,19 +1,56 @@
 /* Dash to Dock, floating, with Blur my Shell behind it. */
 .dock {
+  --dock-bg: rgb(30 30 30 / 0.95);
+  --dock-fg: #ffffff;
+  --dock-border: rgb(255 255 255 / 0.07);
+  --dock-hover: rgb(255 255 255 / 0.1);
+  --dock-active: rgb(255 255 255 / 0.16);
   position: absolute;
   left: 50%;
   bottom: 12px;
   z-index: 900;
   transform: translateX(-50%);
   padding: 10px;
-  border: 1px solid rgb(255 255 255 / 0.07);
+  border: 1px solid var(--dock-border);
   border-radius: 24px;
-  background: rgb(30 30 30 / 0.82);
-  backdrop-filter: blur(20px) saturate(1.2);
+  background: var(--dock-bg);
+  color: var(--dock-fg);
   box-shadow: 0 10px 32px rgb(0 0 0 / 0.5);
   transition:
-    transform var(--duration-slow) var(--ease-out),
-    opacity var(--duration-slow) var(--ease-out);
+    transform var(--spring-window-duration) var(--spring-window),
+    opacity var(--duration-base) var(--ease-out);
+}
+
+.dock[data-blur] {
+  --dock-bg: rgb(30 30 30 / 0.82);
+  backdrop-filter: blur(20px) saturate(1.2);
+}
+
+/* Light style: the dash's light colour, still translucent. */
+[data-desktop-scheme='light'] .dock {
+  --dock-bg: rgb(235 235 237 / 0.96);
+  --dock-fg: #222226;
+  --dock-border: rgb(0 0 6 / 0.08);
+  --dock-hover: rgb(0 0 6 / 0.08);
+  --dock-active: rgb(0 0 6 / 0.14);
+  box-shadow: 0 10px 32px rgb(0 0 6 / 0.25);
+}
+
+[data-desktop-scheme='light'] .dock[data-blur] {
+  --dock-bg: rgb(235 235 237 / 0.82);
+}
+
+/* Stock GNOME's dash, at the bottom of Activities: opaque, rounder. */
+.dock[data-style='dash'] {
+  --dock-bg: var(--shell-dash);
+  border-radius: 28px;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+/* In Activities the dock stays up, over it. */
+.dock[data-overview] {
+  z-index: 2150;
 }
 
 /* Intellihide: out of the way of maximised, tiled and overlapping windows. */
@@ -62,12 +99,40 @@
 }
 
 .item:hover,
-.item[aria-pressed='true'] {
-  background: rgb(255 255 255 / 0.1);
+.item[aria-pressed='true'],
+.item[aria-expanded='true'] {
+  background: var(--dock-hover);
 }
 
-/* Running indicator: one small dot under the icon, focused or not. */
-.item[data-running='true']::after {
+.item:active {
+  background: var(--dock-active);
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--desk-focus);
+  outline-offset: -2px;
+  background: var(--dock-hover);
+}
+
+/* The icon under the pointer rises and grows on the dock spring; its neighbours follow a little. */
+.item > :first-child {
+  transform-origin: 50% 100%;
+  transition: transform var(--spring-dock-duration) var(--spring-dock);
+}
+
+@media (hover: hover) {
+  .list > li:hover > .item > :first-child {
+    transform: translateY(calc(-1 * var(--dock-hover-lift))) scale(var(--dock-hover-scale));
+  }
+
+  .list > li:has(+ li:hover) > .item > :first-child,
+  .list > li:hover + li > .item > :first-child {
+    transform: translateY(calc(-1 * var(--dock-near-lift))) scale(var(--dock-near-scale));
+  }
+}
+
+/* Running indicator: one small dot under the icon, focused or not. It grows in and fades out. */
+.item::after {
   content: '';
   position: absolute;
   bottom: -5px;
@@ -75,22 +140,31 @@
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--desk-fg);
-  transform: translateX(-50%);
+  background: var(--dock-fg);
+  opacity: 0;
+  transform: translateX(-50%) scale(0.4);
+  transition:
+    opacity var(--duration-base) var(--ease-out),
+    transform var(--spring-dock-duration) var(--spring-dock);
 }
 
-/* GNOME's dash label: the app name in a dark pill above the icon, on hover. */
+.item[data-running='true']::after {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+
+/* GNOME's dash label: the app name in a tooltip pill above the icon, on hover. */
 .label {
   position: absolute;
   bottom: calc(100% + 14px);
   left: 50%;
-  padding: 5px 12px;
+  padding: 6px 12px;
   border-radius: var(--radius-pill);
-  background: rgb(30 30 30 / 0.92);
+  background: var(--shell-tooltip);
   box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.08),
+    0 0 0 1px rgb(255 255 255 / 0.1),
     0 4px 12px rgb(0 0 0 / 0.4);
-  color: var(--desk-fg);
+  color: var(--shell-tooltip-fg);
   font-size: var(--text-sm);
   font-weight: 700;
   white-space: nowrap;
@@ -102,18 +176,31 @@
     transform var(--duration-fast) var(--ease-out);
 }
 
+/* The name waits a moment before showing, and goes at once. */
 .item:hover .label,
 .item:focus-visible .label {
   opacity: 1;
   transform: translate(-50%, 0);
-  transition-delay: 150ms;
+  transition-duration: var(--duration-base);
+  transition-delay: var(--delay-label);
+}
+
+.showAppsItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .separator {
   width: 1px;
   height: 40px;
   margin: 0 4px;
-  background: var(--desk-border-strong);
+  background: color-mix(in srgb, var(--dock-fg) 20%, transparent);
+}
+
+.menuItems {
+  display: grid;
+  gap: 2px;
 }
 
 /* "Show apps": a 3×3 grid of dots. */
@@ -130,7 +217,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--desk-fg);
+  background: var(--dock-fg);
 }
 @media (max-width: 650px) {
   .dock {

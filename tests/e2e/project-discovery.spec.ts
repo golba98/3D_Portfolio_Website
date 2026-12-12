@@ -18,7 +18,7 @@ for (const mobile of [false, true]) {
       'https://github.com/golba98/HTTP-Server',
     );
     await (mobile ? page.getByRole('region', { name: 'Projects', exact: true }) : page)
-      .getByRole('button', { name: mobile ? 'Projects' : /Browse projects/, exact: mobile })
+      .getByRole('button', { name: mobile ? 'Projects' : 'Back', exact: true })
       .click();
     await expect(catalog.getByRole('searchbox')).toHaveValue('C++23');
     await expect(catalog.getByRole('button', { name: 'Systems', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -43,9 +43,10 @@ for (const mobile of [false, true]) {
       if (mobile) await page.getByRole('button', { name: 'Search', exact: true }).click();
       else await page.getByRole('button', { name: 'Activities', exact: true }).click();
     };
+    const searchName = mobile ? 'Search apps and projects' : 'Search apps, projects and files';
     for (let attempt = 0; attempt < 2; attempt++) {
       await launchSearch();
-      const search = page.getByRole('searchbox', { name: 'Search apps and projects' });
+      const search = page.getByRole('searchbox', { name: searchName });
       await search.fill('SyncroEdit');
       await expect(
         page.getByRole('region', { name: 'Project results' }).getByRole('button', { name: /^SyncroEdit/ }),
@@ -54,24 +55,26 @@ for (const mobile of [false, true]) {
       await search.press('Enter');
       await expect(page.getByRole('heading', { name: 'SyncroEdit', exact: true })).toBeVisible();
       await (mobile ? page.getByRole('region', { name: 'Projects', exact: true }) : page)
-        .getByRole('button', { name: mobile ? 'Projects' : /Browse projects/, exact: mobile })
+        .getByRole('button', { name: mobile ? 'Projects' : 'Back', exact: true })
         .click();
       await expect(page.getByRole('heading', { name: 'Project library' })).toBeVisible();
       if (mobile) await page.getByRole('button', { name: 'Home', exact: true }).click();
     }
     await launchSearch();
-    const search = page.getByRole('searchbox', { name: 'Search apps and projects' });
+    const search = page.getByRole('searchbox', { name: searchName });
     await search.fill('no-matching-project');
     await expect(
       page.getByRole('dialog', { name: mobile ? 'Search' : 'Activities', exact: true }).getByRole('status'),
-    ).toContainText('No apps or projects');
+    ).toContainText(mobile ? 'No apps or projects' : 'No results');
+    // On the desktop the first Escape clears the search, as GNOME's does.
+    if (!mobile) await search.press('Escape');
     await search.press('Escape');
     await expect(page.getByRole('dialog', { name: mobile ? 'Search' : 'Activities', exact: true })).toHaveCount(0);
     if (!mobile) {
       await page
-        .getByText('Explore the work', { exact: true })
+        .getByRole('navigation', { name: 'Views' })
         .locator('xpath=ancestor::header')
-        .click({ button: 'right' });
+        .click({ button: 'right', position: { x: 60, y: 20 } });
       await page.getByRole('menuitem', { name: /^Minimise/ }).click();
       await expect(page.getByRole('heading', { name: 'Project library' })).not.toBeVisible();
       await page.keyboard.press('/');

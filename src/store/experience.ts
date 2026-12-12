@@ -37,6 +37,8 @@ interface ExperienceState {
   leaveShelf: () => void;
   /** The visitor chose the other device's version anyway; cleared when they leave it. */
   entryOverride: EntryDevice | null;
+  /** How the desktop was reached: the camera flying into the monitor (it starts locked), or straight in. */
+  desktopEntry: 'monitor' | 'direct';
   /** The other device they tapped, while its "made for …" pop-up is up. */
   devicePrompt: EntryDevice | null;
 
@@ -108,11 +110,12 @@ export const useExperience = create<ExperienceState>()((set, get) => {
       if (get().phase === 'viewing-shelf') go('exploring', { shelfReady: false, poemReady: false });
     },
     entryOverride: null,
+    desktopEntry: 'direct',
     devicePrompt: null,
 
     sceneReady: () => {
       set({ sceneStatus: 'ready' });
-      go('intro');
+      go('intro', { introSkipped: false });
     },
     sceneFailed: (reason) => {
       set({ sceneStatus: 'failed', fallbackReason: reason });
@@ -145,9 +148,9 @@ export const useExperience = create<ExperienceState>()((set, get) => {
       go('entering-monitor');
     },
     arriveAtMonitor: () => {
-      if (get().phase === 'entering-monitor') go('desktop');
+      if (get().phase === 'entering-monitor') go('desktop', { desktopEntry: 'monitor' });
     },
-    enterDesktopDirectly: () => go('desktop'),
+    enterDesktopDirectly: () => go('desktop', { desktopEntry: 'direct' }),
     leaveDesktop: () => {
       // Next time, the device made for this screen is the default again.
       set({ entryOverride: null });

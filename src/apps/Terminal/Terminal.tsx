@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { HeaderBar } from '../../components/adw/HeaderBar';
+import { ToolbarView } from '../../components/adw/ToolbarView';
+import { useAppFrame } from '../../components/adw/frame';
+import { customisation } from '../../config/customisation';
 import { formatPath, HOME_PATH } from '../../data/filesystem';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import type { AppProps } from '../../types/apps';
@@ -96,6 +100,7 @@ export default function Terminal({ openApp, setTitle }: AppProps) {
   const endRef = useRef<HTMLDivElement>(null);
   // On a phone the on-screen keyboard only opens when asked for, and chips do the typing.
   const touch = useMediaQuery('(pointer: coarse)');
+  const frame = useAppFrame();
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
@@ -219,7 +224,7 @@ export default function Terminal({ openApp, setTitle }: AppProps) {
     }
   };
 
-  return (
+  const screen = (
     // Clicking anywhere in the terminal focuses the prompt (unless selecting text,
     // or on a touch screen, where that would throw up the keyboard on every tap).
     <div
@@ -278,4 +283,8 @@ export default function Terminal({ openApp, setTitle }: AppProps) {
       <div ref={endRef} />
     </div>
   );
+
+  // Stock GNOME: the terminal is Console, a libadwaita app with an ordinary header bar.
+  if (frame?.kind !== 'window' || customisation.kittyTerminal) return screen;
+  return <ToolbarView top={<HeaderBar title={`❯ ${shortPath(cwd)}`} />}>{screen}</ToolbarView>;
 }

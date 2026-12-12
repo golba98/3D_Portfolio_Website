@@ -5,7 +5,8 @@ import { DoubleSide, Euler, Group, PerspectiveCamera, PlaneGeometry, Quaternion,
 import { POEM_PAPER } from '../../config/scene';
 import { TIMINGS } from '../../config/timings';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { clamp, easeInOutCubic, lerp } from '../../lib/math';
+import { carryFactor, easeGlide } from '../../lib/cameraMotion';
+import { clamp, lerp } from '../../lib/math';
 import { paperPosition, paperWorldSize } from '../../lib/poemPaper';
 import { isTap } from '../../lib/touchLook';
 import { useExperience } from '../../store/experience';
@@ -30,8 +31,8 @@ export function ShelfInteraction() {
   const canRead = phase === 'viewing-shelf' && shelfReady;
   useCursor(hovered && (canInspect || canRead));
   const paper = useRef<Group>(null);
-  const progress = useRef(0);
-  const tween = useRef({ from: 0, to: 0, elapsed: 0 });
+  const progress = useRef({ value: 0, velocity: 0 });
+  const tween = useRef({ from: 0, to: 0, elapsed: 0, velocity: 0 });
   const paperMoving = useRef(false);
   const reducedMotion = useReducedMotion();
   const textures = usePoemTextures();
@@ -86,7 +87,9 @@ export function ShelfInteraction() {
   }, []);
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => {
-    tween.current = { from: progress.current, to: phase === 'viewing-poem' ? 1 : 0, elapsed: 0 };
+    // Turning back mid-lift keeps the page's momentum for a moment instead of jerking.
+    const { value, velocity } = progress.current;
+    tween.current = { from: value, to: phase === 'viewing-poem' ? 1 : 0, elapsed: 0, velocity };
   }, [phase]);
 
   const placement = useMemo(() => {
@@ -102,10 +105,14 @@ export function ShelfInteraction() {
   useFrame(({ camera, size, frameloop, invalidate }, frameDelta) => {
     if (!paper.current || !placement) return;
     const active = tween.current;
-    active.elapsed += frameStep(frameDelta, frameloop, !paperMoving.current);
+    const delta = frameStep(frameDelta, frameloop, !paperMoving.current);
+    active.elapsed += delta;
     const t = reducedMotion ? 1 : clamp(active.elapsed / TIMINGS.poemMove, 0, 1);
-    progress.current = lerp(active.from, active.to, easeInOutCubic(t));
-    const p = progress.current;
+    const carry = reducedMotion ? 0 : carryFactor(active.elapsed, Math.min(TIMINGS.poemMove, TIMINGS.carryFade));
+    const next = clamp(lerp(active.from, active.to, easeGlide(t, POEM_PAPER.ease)) + active.velocity * carry, 0, 1);
+    progress.current.velocity = delta > 0 ? (next - progress.current.value) / delta : 0;
+    progress.current.value = next;
+    const p = next;
     placement.readPosition.set(0, 0, -POEM_PAPER.readDistance).applyQuaternion(camera.quaternion).add(camera.position);
     paper.current.position.lerpVectors(placement.position, placement.readPosition, p);
     paper.current.quaternion.slerpQuaternions(FLAT_ROTATION, camera.quaternion, p);

@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
+import { SPRING, TRANSITION, springTransition } from '../../config/motion';
 import { useWindows } from '../../store/windows';
 import type { SnapTarget } from '../../types/windows';
 import { Window } from './Window';
@@ -14,6 +15,9 @@ const SNAP_GEOMETRY: Record<SnapTarget, { left: string; width: string }> = {
 /** The preview sits a little inside the area it stands for. */
 const INSET = 6;
 
+/** Fades in and out; moving between targets is a layout (transform) animation on the window spring. */
+const PREVIEW_TRANSITION = { ...TRANSITION.fade, layout: springTransition(SPRING.window) };
+
 export function WindowManager() {
   const windows = useWindows((s) => s.windows);
   const snapPreview = useWindows((s) => s.snapPreview);
@@ -23,6 +27,7 @@ export function WindowManager() {
       <AnimatePresence>
         {snapPreview && (
           <motion.div
+            layout
             className={styles.snapPreview}
             aria-hidden="true"
             style={{
@@ -32,7 +37,7 @@ export function WindowManager() {
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            transition={PREVIEW_TRANSITION}
           />
         )}
       </AnimatePresence>

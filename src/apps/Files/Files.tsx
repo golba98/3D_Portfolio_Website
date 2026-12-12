@@ -7,6 +7,8 @@ import { Icon, type IconName } from '../../components/icons/Icon';
 import { useElementWidth } from '../../hooks/useElementWidth';
 import type { AppProps } from '../../types/apps';
 import type { FsFile, FsNode, FsPath } from '../../types/filesystem';
+import { Nautilus } from './Nautilus';
+import { crumbsFor, folderName, iconFor, initialPath, initialPreview } from './places';
 import styles from './Files.module.css';
 
 const PLACES: ReadonlyArray<{ label: string; path: FsPath; icon: IconName }> = [
@@ -19,28 +21,12 @@ const PLACES: ReadonlyArray<{ label: string; path: FsPath; icon: IconName }> = [
 /** Below this window width the sidebar hides behind a back button. */
 const SPLIT_MIN_WIDTH = 560;
 
-/** Adwaita's full-colour icons, like Nautilus's grid view. */
-function iconFor(node: FsNode): string {
-  if (node.kind === 'dir') return '/icons/files/folder.svg';
-  return node.binary ? '/icons/files/x-office-document.svg' : '/icons/files/text-x-generic.svg';
+/** Files on the desktop is Nautilus; on the phone it keeps its own layout. */
+export default function Files(props: AppProps) {
+  return useAppFrame()?.kind === 'mobile' ? <PhoneFiles {...props} /> : <Nautilus {...props} />;
 }
 
-const ROOT_NAME = 'Computer';
-
-/** A folder's name as a back button shows it: its last segment, "Home", or "Computer" for the root. */
-function folderName(path: FsPath): string {
-  return isSamePath(path, HOME_PATH) ? 'Home' : (path[path.length - 1] ?? ROOT_NAME);
-}
-
-/** Files deep links arrive as "home/jordan/Projects". */
-function initialPath(arg?: string): FsPath {
-  if (!arg) return HOME_PATH;
-  const path = arg.split('/').filter(Boolean);
-  return getNode(path)?.kind === 'dir' ? path : HOME_PATH;
-}
-
-/** Laid out like GNOME Files (Nautilus). */
-export default function Files({ arg, openApp }: AppProps) {
+function PhoneFiles({ arg, openApp }: AppProps) {
   const root = useRef<HTMLDivElement>(null);
   const width = useElementWidth(root);
   const collapsed = width > 0 && width < SPLIT_MIN_WIDTH;
@@ -48,7 +34,7 @@ export default function Files({ arg, openApp }: AppProps) {
   const [path, setPath] = useState<FsPath>(() => initialPath(arg));
   const [back, setBack] = useState<FsPath[]>([]);
   const [forward, setForward] = useState<FsPath[]>([]);
-  const [preview, setPreview] = useState<FsFile | null>(null);
+  const [preview, setPreview] = useState<FsFile | null>(() => initialPreview(arg));
 
   const node = getNode(path);
   const children = node?.kind === 'dir' ? node.children : [];
@@ -94,14 +80,7 @@ export default function Files({ arg, openApp }: AppProps) {
     else setPreview(child);
   };
 
-  // Breadcrumbs start at Home, or at the root outside it.
-  const underHome = isSamePath(path.slice(0, HOME_PATH.length), HOME_PATH);
-  const crumbs = underHome
-    ? path.slice(HOME_PATH.length - 1).map((name, i) => ({
-        name: i === 0 ? 'Home' : name,
-        path: path.slice(0, HOME_PATH.length + i),
-      }))
-    : ['', ...path].map((name, i) => ({ name: i === 0 ? ROOT_NAME : name, path: path.slice(0, i) }));
+  const { crumbs, underHome } = crumbsFor(path);
 
   const pathBar = (
     <nav className={styles.pathBar} aria-label={`Location: ${formatPath(path)}`}>

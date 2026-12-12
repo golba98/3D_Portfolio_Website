@@ -9,6 +9,12 @@
   cursor: text;
 }
 
+/* kitty's default selection colours. */
+.terminal ::selection {
+  background: #fffacd;
+  color: #000;
+}
+
 .log {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -61,6 +67,12 @@
   font: inherit;
   caret-color: var(--term-fg);
   outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .input {
+    caret-animation: manual;
+  }
 }
 
 .link {

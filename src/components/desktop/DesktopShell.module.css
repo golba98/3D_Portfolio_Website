@@ -6,12 +6,28 @@
 */
 .shell {
   --cover-w: calc(max(100vw, 100vh * 16 / 9) / var(--screen-fill, 1));
+  position: relative;
   display: grid;
   grid-template-rows: var(--topbar-height) 1fr;
   height: 100%;
   overflow: hidden;
+  color: var(--desk-fg);
   /* The preview draws the wallpaper covering the 16:9 screen; it is wider than tall, so width decides. */
   background: var(--desk-wallpaper-a) url('/wallpaper.webp') center / var(--cover-w) auto no-repeat;
+}
+
+.shell[data-wallpaper='stock'] {
+  background: var(--stock-wallpaper);
+}
+
+/* libadwaita's focus ring: the accent at half strength, inside the edge. */
+.shell :focus-visible {
+  outline: 2px solid var(--desk-focus);
+  outline-offset: -2px;
+}
+
+.contents {
+  display: contents;
 }
 
 /*
@@ -23,20 +39,16 @@
   position: relative;
 }
 
-.shortcut {
+/* Quick Settings' brightness and Night Light, over everything (the lock screen too). */
+.display {
   position: absolute;
-  top: 20px;
-  left: 20px;
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding: 10px;
-  border-radius: var(--radius-sm);
-  color: white;
-  text-decoration: none;
-  font-size: var(--text-sm);
+  inset: 0;
+  z-index: 4000;
+  background: rgb(0 0 0 / var(--dim));
+  pointer-events: none;
 }
-.shortcut:hover,
-.shortcut:focus-visible {
-  background: var(--desk-hover);
+
+.display[data-night-light] {
+  background: linear-gradient(rgb(0 0 0 / var(--dim)), rgb(0 0 0 / var(--dim))), rgb(255 160 60 / 0.16);
+  mix-blend-mode: multiply;
 }

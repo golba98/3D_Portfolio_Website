@@ -1,0 +1,234 @@
+.app {
+  display: contents;
+}
+
+/* The places sidebar: .navigation-sidebar rows in two groups. */
+.places {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.places + .places {
+  margin-top: 6px;
+  padding-top: 6px;
+  box-shadow: inset 0 1px var(--desk-border);
+}
+
+.place {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.place span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.place:hover {
+  background: var(--desk-hover);
+}
+
+.place:active {
+  background: var(--desk-active);
+}
+
+.place[aria-current='location'] {
+  background: var(--desk-selected);
+}
+
+.placeCrumb {
+  cursor: default;
+}
+
+.search {
+  width: min(100%, 420px);
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  background: var(--desk-view);
+}
+
+.body[data-preview='true'] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+}
+
+@container (max-width: 640px) {
+  .body[data-preview='true'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+}
+
+.pane {
+  position: relative;
+  display: grid;
+  min-height: 0;
+}
+
+.scroller {
+  position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.grid,
+.list {
+  margin: 0;
+  list-style: none;
+}
+
+.grid:focus,
+.list:focus {
+  outline: none;
+}
+
+/* Grid view: 96px icons, a tinted tile on hover, an accent tint when selected. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  align-content: start;
+  gap: 6px;
+  padding: 12px;
+}
+
+.item {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  padding: 6px 6px 8px;
+  border-radius: var(--radius-card);
+  color: var(--desk-fg);
+  text-align: center;
+  cursor: default;
+}
+
+.item:hover {
+  background: var(--desk-hover);
+}
+
+.item[aria-selected='true'] {
+  background: color-mix(in srgb, var(--desk-accent-bg) 25%, transparent);
+}
+
+.item[aria-selected='true']:hover {
+  background: color-mix(in srgb, var(--desk-accent-bg) 32%, transparent);
+}
+
+.icon {
+  width: 96px;
+  height: 96px;
+  pointer-events: none;
+}
+
+.name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+/* List view: Name, Size and Type columns. */
+.columns,
+.list .item {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 88px 120px;
+  align-items: center;
+  column-gap: 12px;
+}
+
+.columns {
+  grid-template-columns: minmax(0, 1fr) 88px 120px;
+  padding: 10px 24px 6px;
+  color: var(--desk-fg-muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.list {
+  display: grid;
+  gap: 2px;
+  padding: 0 12px 12px;
+}
+
+.list .item {
+  justify-items: stretch;
+  min-height: 48px;
+  padding: 4px 12px;
+  border-radius: var(--radius-button);
+  text-align: left;
+}
+
+.list .icon {
+  width: 32px;
+  height: 32px;
+}
+
+.list .name {
+  display: grid;
+  font-size: var(--text-md);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.where,
+.detail {
+  overflow: hidden;
+  color: var(--desk-fg-muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* GTK's rubberband node. */
+.band {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 1px solid var(--desk-accent);
+  background: color-mix(in srgb, var(--desk-accent) 20%, transparent);
+  pointer-events: none;
+}
+
+/* Nautilus's floating bar: what's selected, at the bottom right. */
+.floatingBar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  max-width: calc(100% - 12px);
+  margin: 6px;
+  padding: 6px 12px;
+  overflow: hidden;
+  border-radius: var(--radius-button);
+  background: var(--desk-popover);
+  box-shadow:
+    0 0 0 1px var(--desk-border),
+    0 2px 6px rgb(0 0 0 / 0.2);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}

@@ -1,120 +1,441 @@
+/*
+  Activities, as gnome-shell lays it out: the search field and the workspace
+  strip at the top, the workspace in a rounded card below them, and room at
+  the bottom for the dock. The windows themselves sit above all of this
+  (Window.tsx's overview layers), flown onto their slots.
+*/
 .overview {
   position: absolute;
-  inset: var(--topbar-height) 0 0;
+  inset: 0;
   z-index: 950;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 40px;
-  padding: 48px 24px 120px;
-  background: var(--desk-overview);
-  backdrop-filter: blur(14px) saturate(0.9);
-  overflow-y: auto;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  padding: calc(var(--topbar-height) + 12px) 0 calc(var(--dock-height) + 48px);
+  color: #fff;
 }
 
+.overview[data-over-fullscreen] {
+  z-index: 2100;
+}
+
+/* #222226, or with Blur my Shell the wallpaper blurred behind everything. */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--shell-overview);
+}
+
+.overview[data-blur] .backdrop {
+  background: #000 url('/wallpaper-lock.webp') center / var(--cover-w) auto no-repeat;
+}
+
+[data-wallpaper='stock'] .overview[data-blur] .backdrop {
+  background: linear-gradient(rgb(0 0 0 / 0.4), rgb(0 0 0 / 0.4)), var(--stock-wallpaper);
+}
+
+.top {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+
+/* The search entry: a 36px pill. */
 .search {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: min(480px, 100%);
-  height: 44px;
-  padding: 0 18px;
-  border: 1px solid rgb(255 255 255 / 0.06);
+  width: min(320px, calc(100% - 48px));
+  min-height: 36px;
+  padding-left: 12px;
   border-radius: var(--radius-pill);
   background: rgb(255 255 255 / 0.1);
-  color: var(--desk-fg-muted);
-  font-size: var(--text-md);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.04);
+}
+
+.search:hover {
+  background: rgb(255 255 255 / 0.15);
 }
 
 .search:focus-within {
-  border-color: var(--desk-accent);
-  box-shadow: var(--focus-ring);
+  background: rgb(255 255 255 / 0.15);
+  box-shadow: inset 0 0 0 2px var(--desk-accent-on-dark);
 }
 
-.search input {
-  flex: 1;
-  min-width: 0;
+.search input::placeholder {
+  color: rgb(255 255 255 / 0.6);
+}
+
+/* Workspace thumbnails: small copies of each workspace, the current one outlined in the accent. */
+.thumbnails {
+  display: flex;
+  gap: 12px;
+  height: clamp(48px, 8vh, 88px);
+}
+
+.thumbnail {
+  position: relative;
+  height: 100%;
+  aspect-ratio: var(--screen-ratio, 16 / 10);
+  padding: 0;
   border: 0;
+  border-radius: 4px;
+  background: #000 url('/wallpaper.webp') center / cover no-repeat;
+  opacity: 0.7;
+  overflow: hidden;
+}
+
+[data-wallpaper='stock'] .thumbnail {
+  background: var(--stock-wallpaper);
+}
+
+.thumbnail[data-active] {
+  opacity: 1;
+  box-shadow:
+    0 0 0 3px var(--desk-accent-bg),
+    0 2px 8px rgb(0 0 0 / 0.4);
+}
+
+.thumbnail:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+}
+
+.miniWindow {
+  position: absolute;
+  border-radius: 1px;
+  background: var(--desk-window);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+}
+
+/* The workspace card. Its box never moves (slots are measured in it); the wallpaper zooms inside it. */
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 24px 0 0;
+  transition: opacity var(--duration-base) var(--ease-out);
+}
+
+.stage[data-hidden] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.workspace {
+  position: relative;
+  height: min(100%, calc((100vw - 160px) / var(--screen-ratio, 1.6)));
+  aspect-ratio: var(--screen-ratio, 16 / 10);
+}
+
+.card {
+  position: absolute;
+  inset: 0;
+  background: var(--desk-wallpaper-a) url('/wallpaper.webp') center / calc(var(--cover-w) * var(--card-scale, 0.6)) auto
+    no-repeat;
+  box-shadow: 0 4px 16px 4px rgb(0 0 0 / 0.3);
+}
+
+[data-wallpaper='stock'] .card {
+  background: var(--stock-wallpaper);
+}
+
+/* The next, empty workspace peeks in from the right. */
+.nextWorkspace {
+  position: absolute;
+  top: 6%;
+  bottom: 6%;
+  left: calc(100% + 32px);
+  width: 88%;
+  border-radius: 20px;
+  background: var(--desk-wallpaper-a) url('/wallpaper.webp') center / cover no-repeat;
+  opacity: 0.5;
+}
+
+[data-wallpaper='stock'] .nextWorkspace {
+  background: var(--stock-wallpaper);
+}
+
+.windows {
+  position: absolute;
+  inset: 40px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  gap: 32px;
+}
+
+/* A slot: the window's place (the window is drawn over it), its icon and title under it. */
+.slot {
+  position: relative;
+}
+
+.slotButton {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
   background: transparent;
-  color: var(--desk-fg);
+  color: inherit;
+  font: inherit;
+}
+
+.thumb {
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  outline: 3px solid transparent;
+  outline-offset: 4px;
+  transition: outline-color var(--duration-fast) var(--ease-out);
+}
+
+.slot[data-minimized] .thumb {
+  background: rgb(255 255 255 / 0.08);
+}
+
+.slotButton:hover .thumb {
+  outline-color: rgb(255 255 255 / 0.4);
+}
+
+.slotButton:focus-visible {
   outline: none;
 }
 
-.grid {
+.slotButton:focus-visible .thumb {
+  outline-color: var(--desk-accent-on-dark);
+}
+
+.slotIcon {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.4));
+}
+
+/* The window title: a dark pill that shows on hover or focus. */
+.caption {
+  position: absolute;
+  top: calc(100% + 52px);
+  left: 50%;
+  max-width: 260px;
+  overflow: hidden;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--shell-tooltip);
+  font-size: var(--text-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+  pointer-events: none;
+}
+
+.captionNote {
+  color: rgb(255 255 255 / 0.7);
+}
+
+.slotButton:hover .caption,
+.slotButton:focus-visible .caption,
+.slot[data-minimized] .caption {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* The close button sits just off the window's top-right corner. */
+.slotClose {
+  position: absolute;
+  top: -20px;
+  right: -20px;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 16px;
-  width: min(940px, 100%);
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #3a3a3d;
+  color: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.slot:hover .slotClose,
+.slot:focus-within .slotClose {
+  opacity: 1;
+}
+
+.slotClose:hover {
+  background: #4a4a4e;
+}
+
+.slotClose:focus-visible {
+  outline: 2px solid var(--desk-accent-on-dark);
+  outline-offset: 1px;
+}
+
+/* App grid and app search results: 96px (64px in search) icons in rounded tiles. */
+.appGrid,
+.appResults {
+  position: relative;
+  display: grid;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.app {
+.appGrid {
+  grid-row: 2;
+  grid-column: 1;
+  align-self: center;
+  justify-self: center;
+  grid-template-columns: repeat(auto-fit, 144px);
+  justify-content: center;
+  width: min(1200px, calc(100% - 48px));
+}
+
+.appResults {
+  grid-template-columns: repeat(auto-fill, 128px);
+}
+
+.appTile {
   display: grid;
   justify-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 16px 12px;
-  border: 0;
-  border-radius: var(--radius-lg);
-  background: transparent;
-  text-align: center;
-  transition: background var(--duration-fast) var(--ease-out);
-}
-
-.app:hover,
-.app:focus-visible,
-.app[data-best] {
-  background: rgb(255 255 255 / 0.08);
-}
-
-.overview[data-over-fullscreen] {
-  inset: 0;
-  z-index: 2100;
-}
-
-.title {
-  font-weight: 600;
-}
-
-.empty {
-  color: var(--desk-fg-muted);
-}
-
-.running {
-  width: min(640px, 100%);
-}
-.running h2 {
-  margin-bottom: 12px;
-  color: var(--desk-fg-muted);
-  font-size: var(--text-sm);
-}
-.running > div {
-  display: flex;
-  flex-wrap: wrap;
   gap: 8px;
+  width: 100%;
+  padding: 16px 8px 12px;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  color: #fff;
+  text-align: center;
+  transition: background-color var(--duration-fast) var(--ease-out);
 }
-.running button {
+
+.appTile:hover,
+.appTile:focus-visible,
+.appTile[data-best] {
+  background: rgb(255 255 255 / 0.1);
+}
+
+.appTile:active {
+  background: rgb(255 255 255 / 0.16);
+}
+
+.appTile:focus-visible,
+.result:focus-visible {
+  outline: 2px solid var(--desk-accent-on-dark);
+  outline-offset: -2px;
+}
+
+.appTitle {
+  font-size: var(--text-body);
+}
+
+/* Search: the results replace the workspace. */
+.results {
+  position: relative;
+  grid-row: 2;
+  grid-column: 1;
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  width: min(880px, calc(100% - 48px));
+  justify-self: center;
+  margin-top: 24px;
+  overflow-y: auto;
+}
+
+/* A provider: its app's icon and name on the left, its results in a box on the right. */
+.provider {
+  display: grid;
+  grid-template-columns: 136px 1fr;
+  align-items: start;
+  gap: 12px;
+}
+
+.providerName {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding-top: 8px;
+  font-size: var(--text-body);
+  font-weight: 700;
+}
+
+.providerResults {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 6px;
+  border-radius: 18px;
+  background: rgb(255 255 255 / 0.06);
+  list-style: none;
+}
+
+.result {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 16px;
+  width: 100%;
+  padding: 8px 12px;
   border: 0;
   border-radius: 12px;
-  background: rgb(255 255 255 / 0.08);
+  background: transparent;
+  color: #fff;
   text-align: left;
+  transition: background-color var(--duration-fast) var(--ease-out);
 }
-.running button:hover {
-  background: rgb(255 255 255 / 0.14);
+
+.result:hover,
+.result:focus-visible,
+.result[data-best] {
+  background: rgb(255 255 255 / 0.1);
 }
-.running small {
-  display: block;
-  margin-top: 3px;
-  color: var(--desk-fg-muted);
+
+.resultIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
 }
-.hint {
-  color: var(--desk-fg-muted);
-  font-size: var(--text-sm);
+
+.resultText {
+  display: grid;
+  min-width: 0;
+}
+
+.resultText > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resultText > span {
+  color: rgb(255 255 255 / 0.7);
+  font-size: var(--text-caption);
+}
+
+.noResults {
+  margin-top: 48px;
+  font-size: var(--text-title-2);
+  font-weight: 700;
   text-align: center;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

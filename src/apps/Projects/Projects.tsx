@@ -3,6 +3,7 @@ import { canStepBackTo } from '../../app/desktopRoute';
 import { findProject, projects, projectsSection } from '../../data/projects';
 import { HeaderLink } from '../../components/adw/HeaderBar';
 import { SplitView } from '../../components/adw/SplitView';
+import { useAppFrame } from '../../components/adw/frame';
 import { useElementWidth } from '../../hooks/useElementWidth';
 import type { AppProps } from '../../types/apps';
 import { EarlierProjects } from './EarlierProjects';
@@ -10,27 +11,19 @@ import type { ProjectCategory } from '../../types/content';
 import { ProjectCatalog } from './ProjectCatalog';
 import { ProjectDetail } from './ProjectDetail';
 import { Repositories } from './Repositories';
+import { initialSelection, titleFor, type Selection } from './selection';
+import { Software } from './Software';
 import styles from './Projects.module.css';
-
-/** What the content pane shows: a project id, or one of the two list views. */
-type Selection = string | 'earlier' | 'repos';
 
 const SPLIT_MIN_WIDTH = 640;
 
-function initialSelection(arg?: string): Selection | null {
-  if (arg === 'earlier' || arg === 'repos') return arg;
-  if (arg && findProject(arg)) return arg;
-  return null;
-}
-
-function titleFor(selection: Selection): string {
-  if (selection === 'earlier') return 'Earlier Projects';
-  if (selection === 'repos') return 'All Repositories';
-  return findProject(selection)?.title ?? '';
+/** Projects on the desktop is laid out like GNOME Software; the phone keeps its split view. */
+export default function Projects(props: AppProps) {
+  return useAppFrame()?.kind === 'mobile' ? <PhoneProjects {...props} /> : <Software {...props} />;
 }
 
 /** A navigation split view, like GNOME Builder's or Settings'. */
-export default function Projects({ arg, openApp }: AppProps) {
+function PhoneProjects({ arg, openApp }: AppProps) {
   const root = useRef<HTMLDivElement>(null);
   const width = useElementWidth(root);
   const collapsed = width > 0 && width < SPLIT_MIN_WIDTH;

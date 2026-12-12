@@ -1,3 +1,4 @@
+/* gnome-shell's #panel: 32px, bold labels in pill buttons that fill on hover. */
 .topbar {
   position: relative;
   z-index: 1000;
@@ -6,43 +7,79 @@
   align-items: center;
   height: var(--topbar-height);
   padding: 0 6px;
-  background: var(--desk-topbar);
-  color: var(--desk-fg);
-  font-size: var(--text-sm);
+  background-color: var(--shell-panel);
+  color: var(--shell-panel-fg);
+  font-size: var(--text-body);
   font-weight: 700;
   user-select: none;
+  transition: background-color var(--duration-slide) var(--ease-out);
+}
+
+/* My bar stays black in both styles; stock follows the style (light gets a hairline). */
+.topbar[data-black='true'] {
+  --shell-panel: #000000;
+  --shell-panel-fg: #ffffff;
+  --shell-panel-hover: rgb(255 255 255 / 0.17);
+  --shell-panel-active: rgb(255 255 255 / 0.28);
+  --shell-panel-focus: var(--desk-accent-on-dark);
+}
+
+[data-desktop-scheme='light'] .topbar[data-black='false'] {
+  box-shadow: inset 0 -1px rgb(0 0 6 / 0.08);
+}
+
+/* The panel turns transparent over Activities. */
+.topbar[data-overview='true'] {
+  --shell-panel: transparent;
+  --shell-panel-fg: #ffffff;
+  --shell-panel-hover: rgb(255 255 255 / 0.17);
+  --shell-panel-active: rgb(255 255 255 / 0.28);
+  --shell-panel-focus: var(--desk-accent-on-dark);
+  box-shadow: none;
 }
 
 .left {
   display: flex;
   align-items: center;
-  gap: 2px;
   justify-self: start;
 }
 
+/* The buttons' 3px transparent border in gnome-shell leaves a 26px pill. */
 .button,
 .workspaces {
-  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
   padding: 0 12px;
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
-  font-weight: 700;
-  transition: background var(--duration-fast) var(--ease-out);
+  color: inherit;
+  font: inherit;
+  transition: background-color var(--duration-fast) var(--ease-out);
 }
 
 .button:hover,
-.button[aria-pressed='true'],
+.workspaces:hover {
+  background-color: var(--shell-panel-hover);
+}
+
 .button[aria-expanded='true'],
-.workspaces:hover,
-.workspaces[aria-pressed='true'] {
-  background: rgb(255 255 255 / 0.16);
+.workspaces[aria-pressed='true'],
+.button:active,
+.workspaces:active {
+  background-color: var(--shell-panel-active);
+}
+
+.button:focus-visible,
+.workspaces:focus-visible {
+  outline: none;
+  background-color: var(--shell-panel-active);
+  box-shadow: inset 0 0 0 2px var(--shell-panel-focus, var(--desk-focus));
 }
 
 /* GNOME 45+ workspace indicator: the active workspace is a pill, the others dots. */
 .workspaces {
-  display: inline-flex;
-  align-items: center;
   gap: 5px;
   padding: 0 10px;
 }
@@ -51,7 +88,7 @@
 .workspace {
   height: 8px;
   border-radius: var(--radius-pill);
-  background: var(--desk-fg);
+  background: currentColor;
 }
 
 .activeWorkspace {
@@ -63,21 +100,38 @@
   opacity: 0.45;
 }
 
-.places {
-  position: relative;
+.placesList {
+  display: grid;
+  gap: 2px;
 }
 
-.places .placesPanel {
-  right: auto;
-  left: 0;
-  width: 220px;
-  margin: 0;
-  padding: 6px;
-  list-style: none;
-}
-
+/* The date menu's button: the clock, with the Do Not Disturb icon after it and a pad before it to stay centred. */
 .clock {
-  padding: 0 12px;
+  gap: 6px;
   font-variant-numeric: tabular-nums;
   white-space: pre;
+}
+
+.clockPad {
+  width: 16px;
+}
+
+.status {
+  justify-self: end;
+  gap: 8px;
+}
+
+.calendarPopover {
+  padding: 12px;
+  border-radius: var(--radius-calendar);
+}
+
+.quickSettingsPopover {
+  padding: 18px;
+  border-radius: var(--radius-quick-settings);
+}
+
+/* Above Activities, even when it opens over a fullscreen window. */
+.topbar[data-overview='true'] {
+  z-index: 2200;
 }

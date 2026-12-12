@@ -146,30 +146,21 @@ export function boardFocusPose(board: BoardRect, aspect: number): CameraState {
 const sphericalA = new Spherical();
 const offset = new Vector3();
 
-/** A pose orbited around its own target by small yaw/pitch angles (degrees). */
-export function orbitPose(pose: CameraPose, yawDeg: number, pitchDeg: number, out: CameraState): CameraState {
-  out.target.set(...pose.target);
-  offset.set(...pose.position).sub(out.target);
+/** Orbits a camera state around its own target by small yaw/pitch angles (degrees), in place. */
+export function orbitState(state: CameraState, yawDeg: number, pitchDeg: number): CameraState {
+  offset.subVectors(state.position, state.target);
   sphericalA.setFromVector3(offset);
   sphericalA.theta += MathUtils.degToRad(yawDeg);
   sphericalA.phi = MathUtils.clamp(sphericalA.phi - MathUtils.degToRad(pitchDeg), 0.2, Math.PI / 2 - 0.02);
-  out.position.setFromSpherical(sphericalA).add(out.target);
+  state.position.setFromSpherical(sphericalA).add(state.target);
+  return state;
+}
+
+/** A pose orbited around its own target by small yaw/pitch angles (degrees). */
+export function orbitPose(pose: CameraPose, yawDeg: number, pitchDeg: number, out: CameraState): CameraState {
+  out.target.set(...pose.target);
+  out.position.set(...pose.position);
   out.fov = pose.fov;
   out.up.set(...WORLD_UP);
-  return out;
-}
-
-/** Straight-line blend: used for the dolly into the screen. */
-export function blendLinear(from: CameraState, to: CameraState, k: number, out: CameraState): void {
-  out.position.lerpVectors(from.position, to.position, k);
-  out.target.lerpVectors(from.target, to.target, k);
-  out.fov = lerp(from.fov, to.fov, k);
-  blendUp(from.up, to.up, k, out.up);
-}
-
-/** Tilts the camera's up vector from one to the other (they are never opposite here). */
-function blendUp(from: Vector3, to: Vector3, k: number, out: Vector3): void {
-  out.lerpVectors(from, to, k);
-  if (out.lengthSq() < 1e-6) out.copy(to);
-  out.normalize();
+  return orbitState(out, yawDeg, pitchDeg);
 }

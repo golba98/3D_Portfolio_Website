@@ -1,5 +1,6 @@
 import { useRef, type CSSProperties, type MouseEvent } from 'react';
 import { motion } from 'framer-motion';
+import { EASE, PHONE_MOTION } from '../../config/motion';
 import { getApp } from '../../apps/registry';
 import { profile } from '../../data/profile';
 import { useElementSize } from '../../hooks/useElementSize';
@@ -65,7 +66,7 @@ export function HomeScreen({ hidden }: { hidden: boolean }) {
         shown: { opacity: 1, scale: 1, visibility: 'visible' },
         hidden: { opacity: 0, scale: reducedMotion ? 1 : 0.94, transitionEnd: { visibility: 'hidden' } },
       }}
-      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: PHONE_MOTION.home, ease: EASE.out }}
     >
       <div className={styles.page}>
         <div className={styles.grid}>
