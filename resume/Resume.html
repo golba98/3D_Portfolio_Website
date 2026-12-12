@@ -1,0 +1,249 @@
+<!doctype html>
+<!-- Source of public/Resume.pdf. Edit this file, then run `npm run resume:pdf`. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Jordan L Vorster CV</title>
+    <link rel="stylesheet" href="resume.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Jordan L Vorster</h1>
+      <p>
+        South Africa, Eastern Cape<span class="sep"> | </span
+        ><a href="mailto:jordanvorster404@gmail.com">jordanvorster404@gmail.com</a>
+      </p>
+      <p>
+        GitHub: <a href="https://github.com/golba98">github.com/golba98</a><span class="sep"> | </span>Portfolio:
+        <a href="https://jordanvorsterwebsite.online/">jordanvorsterwebsite.online</a>
+      </p>
+    </header>
+
+    <h2>Profile</h2>
+    <p>
+      I'm a Computer Science student at the University of London with hands-on experience building developer tools,
+      collaborative web applications and systems software. My projects include a published terminal application, a
+      real-time editor, a Rust compiler and virtual machine, and language models built from scratch in PyTorch and
+      NumPy. My work spans Python, TypeScript, JavaScript, Rust and C++, with practical experience in debugging,
+      automated testing, cloud services and GPU computing.
+    </p>
+
+    <h2>Education</h2>
+    <div class="entry">
+      <div class="line">
+        <span
+          ><b>University of London</b><span class="sep"> | </span
+          ><i>BSc Computer Science, full-time distance learning</i></span
+        >
+        <span class="date">Currently enrolled</span>
+      </div>
+    </div>
+
+    <h2>Projects</h2>
+    <div class="entry">
+      <div class="line">
+        <span><b>Ubume CLI</b><span class="sep"> | </span><i>TypeScript, Bun, Ink</i></span>
+        <a href="https://github.com/golba98/Ubume-CLI">github.com/golba98/Ubume-CLI</a>
+      </div>
+      <ul>
+        <li>
+          Published an npm package that runs Codex, Claude Code, Antigravity, Mistral Vibe and local models in one
+          terminal UI, with sessions that save, resume and rewind
+        </li>
+        <li>
+          Built the human-in-the-loop controls: plan review before anything runs, four permission modes from read-only
+          to full access, and a diff of every file change
+        </li>
+        <li>
+          Connected local models (LM Studio, Ollama, Unsloth) to an agent runtime with tool calling, Playwright browser
+          tools and approval before each click or form entry
+        </li>
+      </ul>
+    </div>
+    <div class="entry">
+      <div class="line">
+        <span><b>SyncroEdit</b><span class="sep"> | </span><i>JavaScript, Cloudflare Workers, Yjs</i></span>
+        <a href="https://syncroedit.online/">syncroedit.online</a>
+      </div>
+      <ul>
+        <li>
+          Built a real-time collaborative editor with Yjs CRDTs over WebSockets, a Durable Object per room, D1 (SQL)
+          persistence and Playwright convergence tests
+        </li>
+      </ul>
+    </div>
+    <div class="entry">
+      <div class="line">
+        <span><b>HP Prime Emulator</b><span class="sep"> | </span><i>Rust</i></span>
+        <a href="https://github.com/golba98/hp-prime-emulator">github.com/golba98/hp-prime-emulator</a>
+      </div>
+      <ul>
+        <li>
+          Built a compiler and VM for HP Prime programs: Pratt parser, bytecode compiler, stack VM, desktop IDE with a
+          step debugger, and USB testing against the real calculator
+        </li>
+      </ul>
+    </div>
+    <div class="entry">
+      <div class="line">
+        <span><b>HTTP Server</b><span class="sep"> | </span><i>C++23</i></span>
+        <a href="https://github.com/golba98/HTTP-Server">github.com/golba98/HTTP-Server</a>
+      </div>
+      <ul>
+        <li>
+          Wrote an HTTP/1.1 server on POSIX sockets: incremental RFC 9112 parser, sandboxed static files and a bounded
+          thread pool, tested with sanitizers and libFuzzer
+        </li>
+      </ul>
+    </div>
+    <div class="entry">
+      <div class="line">
+        <span><b>IT Pixel Forger</b><span class="sep"> | </span><i>C++23, Qt 6</i></span>
+        <a href="https://github.com/golba98/IT_Pixel_Forger">github.com/golba98/IT_Pixel_Forger</a>
+      </div>
+      <ul>
+        <li>
+          Rewrote my Python image-mosaic tool in C++23, making it about 12x faster, with a Qt 6 GUI and animated GIF
+          export
+        </li>
+      </ul>
+    </div>
+    <div class="entry">
+      <div class="line">
+        <span><b>LLM From Scratch (PyTorch)</b><span class="sep"> | </span><i>Python, PyTorch</i></span>
+        <a href="https://github.com/golba98/LLM-From-Scratch">github.com/golba98/LLM-From-Scratch</a>
+      </div>
+      <ul>
+        <li>
+          Built and trained a 900M-parameter decoder-only Transformer in PyTorch across eight packages: BPE tokenizer,
+          data pipeline, training with checkpoint recovery, and inference
+        </li>
+        <li>
+          Implemented conversation memory with SQLite storage and cosine-similarity retrieval over embeddings, plus
+          classifier heads on a frozen embedding encoder
+        </li>
+      </ul>
+    </div>
+    <div class="entry">
+      <div class="line">
+        <span><b>Codexa NumPy</b><span class="sep"> | </span><i>Python, NumPy, CuPy/CUDA</i></span>
+        <a href="https://github.com/golba98/Codexa-NumPy">github.com/golba98/Codexa-NumPy</a>
+      </div>
+      <ul>
+        <li>
+          Built and trained a language model in NumPy with my own tensor/autograd engine, attention, RMSNorm, SwiGLU,
+          cross-entropy and AdamW, plus a CuPy backend for NVIDIA GPUs
+        </li>
+        <li>Scaled to 253M parameters with CPU/GPU parity tests, training at 4,000 tokens/sec on an RTX 4080</li>
+      </ul>
+    </div>
+    <p class="entry">
+      <b>More on GitHub:</b> 3D Portfolio (TypeScript, React, Three.js), MyGUI (C++20 GUI library on OpenGL) and Forest
+      RPG (procedural world generation in JavaScript)
+    </p>
+
+    <h2>Work experience</h2>
+    <div class="entry">
+      <div class="line">
+        <span><b>Part-time Intern</b><span class="sep"> | </span><i>Pam Golding Properties</i></span>
+        <span class="date">2024-2026</span>
+      </div>
+      <ul>
+        <li>Photographed homes and prepared listings and documentation for new properties</li>
+        <li>Assisted with inventory checks, property value estimates and preparing houses for arrivals</li>
+        <li>Worked with agents to troubleshoot issues and streamline daily operations</li>
+      </ul>
+    </div>
+    <div class="entry">
+      <div class="line">
+        <b>Summer Crew Member</b>
+        <span class="date">2021, 2023</span>
+      </div>
+      <ul>
+        <li>Prepared rooms and maintained guest and pool areas during peak holiday seasons</li>
+        <li>Led a small team to have all guest areas ready on time and to standard</li>
+      </ul>
+    </div>
+    <div class="entry">
+      <div class="line">
+        <b>Part-time Waiter</b>
+        <span class="date">2022</span>
+      </div>
+      <ul>
+        <li>Served customers in a busy, high-pressure restaurant</li>
+      </ul>
+    </div>
+
+    <h2>Technical skills</h2>
+    <ul class="entry">
+      <li><b>Languages:</b> Python, TypeScript, JavaScript, C++, Rust, C#, Delphi, SQL</li>
+      <li><b>Web:</b> HTML, CSS, React, Vue, Angular, Node.js, Express, Bun, Electron, Three.js</li>
+      <li>
+        <b>DevOps &amp; Tools:</b> Git, GitHub Actions (CI), Docker, Podman, Cloudflare (Workers, D1, Durable Objects,
+        Wrangler), Render, Vercel, Linux (Fedora), CMake, uv, conda, Playwright, Vitest, pytest
+      </li>
+      <li>
+        <b>AI &amp; Data:</b> PyTorch, NumPy, CuPy/CUDA, Transformer architecture, BPE tokenization, embeddings,
+        cosine-similarity retrieval, SQLite
+      </li>
+      <li>
+        <b>Agents &amp; LLM Apps:</b> Tool calling, human-in-the-loop approval, permission modes, session state,
+        conversation memory, embedding retrieval, OpenAI-compatible and Anthropic APIs, JSON
+      </li>
+      <li><b>LLMs &amp; AI Tools:</b> vLLM, llama.cpp, MLX, Ollama, LM Studio, Unsloth, Hugging Face TRL</li>
+    </ul>
+
+    <h2>Leadership and involvement</h2>
+    <div class="entry">
+      <div class="line">
+        <b>Debating Society</b>
+        <span class="date">Grade 8-12</span>
+      </div>
+    </div>
+    <div class="entry">
+      <div class="line">
+        <span
+          ><b>Chess Team</b><span class="sep"> | </span><i>Represented the school in inter-school competitions</i></span
+        >
+      </div>
+    </div>
+    <div class="entry">
+      <div class="line">
+        <span
+          ><b>Programming Team</b><span class="sep"> | </span><i>Co-Leader, mentored peers on team projects</i></span
+        >
+      </div>
+    </div>
+    <div class="entry">
+      <div class="line">
+        <span><b>South African Mathematics Olympiad (SAMO)</b><span class="sep"> | </span><i>Participant</i></span>
+        <span class="date">Grade 9-11</span>
+      </div>
+    </div>
+
+    <h2>Certifications</h2>
+    <ul class="entry">
+      <li>
+        <b>CS50: Introduction to Computer Science</b><span class="sep"> | </span><i>Harvard University (edX)</i>: C,
+        Python and algorithms
+      </li>
+      <li><b>Introduction to Cloud Computing</b><span class="sep"> | </span><i>Coursera</i></li>
+      <li><b>Introduction to Calculus / Calculus Fundamentals</b><span class="sep"> | </span><i>Coursera</i></li>
+    </ul>
+
+    <h2>Development practices</h2>
+    <p>
+      I use Codex, Claude Code and Gemini to support development, with an AGENTS.md file documenting the HP Prime
+      emulator's crates and build and test commands. Changes must pass Rust tests in CI. I also run differential tests
+      that compare the same program's output on the emulator and my physical HP Prime calculator.
+    </p>
+
+    <h2>Interests</h2>
+    <ul class="entry">
+      <li>Building things, from software tools and games to custom PCs</li>
+      <li>Running, benchmarking and fine-tuning local LLMs</li>
+      <li>Maths</li>
+      <li>The mathematics behind language models, reasoning and intelligent systems</li>
+    </ul>
+  </body>
+</html>
