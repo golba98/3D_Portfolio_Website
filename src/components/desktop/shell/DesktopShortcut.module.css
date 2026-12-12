@@ -1,0 +1,67 @@
+/* A desktop icon as GNOME's Desktop Icons extension draws one: 64px icon, two-line shadowed label. */
+.slot {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.shortcut {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  width: 104px;
+  padding: 8px 4px;
+  border-radius: var(--radius-card);
+  color: #fff;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.shortcut:hover {
+  background-color: rgb(255 255 255 / 0.15);
+}
+
+.shortcut:active {
+  background-color: rgb(255 255 255 / 0.25);
+}
+
+.shortcut:focus-visible {
+  outline: 2px solid var(--desk-accent-on-dark);
+  outline-offset: -2px;
+  background-color: rgb(255 255 255 / 0.15);
+}
+
+.shortcut img {
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35));
+}
+
+.label {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--text-body);
+  line-height: 20px;
+  text-align: center;
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 0.8),
+    0 0 4px rgb(0 0 0 / 0.5);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* A gnome-shell tooltip pointing back at the icon. */
+.hint {
+  margin: 32px 0 0;
+  padding: 6px 12px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: var(--radius-card);
+  background: var(--shell-tooltip);
+  color: var(--shell-tooltip-fg);
+  font-size: var(--text-body);
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}

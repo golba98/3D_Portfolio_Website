@@ -6,7 +6,7 @@ const activities = (page: Page) => page.getByRole('dialog', { name: 'Activities'
 
 async function launch(page: Page, query: string) {
   await activitiesButton(page).click();
-  const search = page.getByRole('searchbox', { name: 'Search apps and projects' });
+  const search = page.getByRole('searchbox', { name: 'Search apps, projects and files' });
   await search.fill(query);
   await search.press('Enter');
 }
@@ -45,7 +45,9 @@ test.describe('desktop', () => {
     await page.getByRole('menuitem', { name: 'Fullscreen', exact: true }).click();
     await page.keyboard.press('/');
     // A click's hit test fails if the fullscreen window still covers the field.
-    await page.getByRole('searchbox', { name: 'Search apps and projects' }).click({ trial: true, timeout: 5_000 });
+    await page
+      .getByRole('searchbox', { name: 'Search apps, projects and files' })
+      .click({ trial: true, timeout: 5_000 });
   });
 });
 

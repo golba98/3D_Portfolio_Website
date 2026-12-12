@@ -40,13 +40,13 @@
   inset: 0;
   border-radius: inherit;
   background: var(--desk-window);
-  /* libadwaita's dark window outline. */
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+  /* libadwaita's window outline: light on dark, dark on light. */
+  box-shadow: var(--desk-window-outline);
   overflow: hidden;
 }
 
 .window:focus-visible > .surface {
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--desk-accent) 50%, transparent);
+  box-shadow: inset 0 0 0 2px var(--desk-focus);
 }
 
 /* Counter-scaled while the frame reshapes, so the contents zoom evenly. */
@@ -64,6 +64,12 @@
 
 .window[data-chrome='kitty'] > .surface {
   background: var(--term-bg);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+}
+
+.control:focus-visible {
+  outline: 2px solid var(--desk-accent-on-dark);
+  outline-offset: -2px;
 }
 
 .titlebar {

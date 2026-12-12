@@ -25,6 +25,8 @@ describe('motion tokens', () => {
     expect(root.get('--duration-popover')).toBe(ms(DURATION.popover));
     expect(root.get('--duration-close')).toBe(ms(DURATION.close));
     expect(root.get('--delay-label')).toBe(ms(DURATION.labelDelay));
+    expect(root.get('--duration-lock')).toBe(ms(DURATION.lock));
+    expect(root.get('--delay-lock-hint')).toBe(ms(DURATION.lockHintDelay));
     expect(root.get('--ease-out')).toBe(bezierCss(EASE.out));
     expect(root.get('--ease-in-out')).toBe(bezierCss(EASE.inOut));
     expect(root.get('--ease-in')).toBe(bezierCss(EASE.in));

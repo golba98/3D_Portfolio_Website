@@ -1,4 +1,5 @@
-import type { SVGProps } from 'react';
+import { useContext, type SVGProps } from 'react';
+import { IconSubstituteContext } from './iconSubstitute';
 import { ICON_PATHS } from './paths';
 
 export type IconName = keyof typeof ICON_PATHS;
@@ -10,7 +11,10 @@ interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
   label?: string;
 }
 
+/** A stroke icon; on the GNOME desktop its Adwaita symbolic counterpart, where there is one. */
 export function Icon({ name, size = 16, label, strokeWidth = 1.8, ...rest }: IconProps) {
+  const substitute = useContext(IconSubstituteContext)?.(name, { size, label, ...rest });
+  if (substitute) return substitute;
   return (
     <svg
       width={size}

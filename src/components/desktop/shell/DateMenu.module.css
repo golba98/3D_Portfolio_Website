@@ -1,0 +1,200 @@
+/* GNOME's date menu: the message list beside today's date and the month. */
+.menu {
+  display: grid;
+  grid-template-columns: 340px 280px;
+  gap: 12px;
+  padding: 6px;
+}
+
+.messages {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-height: 340px;
+}
+
+.placeholderBox {
+  display: grid;
+  place-items: center;
+}
+
+/* Under the list: Do Not Disturb and its switch, like GNOME's. */
+.messageFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 6px 0 12px;
+}
+
+.switch {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--shell-button-active);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.switch[aria-checked='true'] {
+  background: var(--desk-accent-strong);
+}
+
+.switch[aria-checked='true']::after {
+  transform: translateX(20px);
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--desk-focus);
+  outline-offset: 2px;
+}
+
+/* The "No Notifications" placeholder: a large dim bell and a label. */
+.placeholder {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  color: var(--shell-fg-muted);
+  font-weight: 700;
+}
+
+.placeholder svg {
+  opacity: 0.6;
+}
+
+.side {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+
+.today {
+  display: grid;
+  justify-items: start;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-shell-item);
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.today:hover,
+.calendar .pager:hover {
+  background: var(--shell-button);
+}
+
+.weekday {
+  font-weight: 700;
+}
+
+.date {
+  font-size: var(--text-title-4);
+  font-weight: 700;
+}
+
+.calendar {
+  padding: 6px;
+  border-radius: 18px;
+  background: var(--shell-button);
+}
+
+.monthBar {
+  display: grid;
+  grid-template-columns: 32px 1fr 32px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.month {
+  font-weight: 700;
+  text-align: center;
+}
+
+.pager {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.grid {
+  display: grid;
+  gap: 2px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  justify-items: center;
+}
+
+.heading {
+  padding: 4px 0;
+  color: var(--shell-fg-muted);
+  font-size: var(--text-caption);
+  font-weight: 700;
+}
+
+.day {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.day:hover {
+  background: var(--shell-button-hover);
+}
+
+.day[data-other-month] {
+  color: var(--shell-fg-muted);
+}
+
+.day[data-selected] {
+  background: var(--shell-button-active);
+}
+
+.day[data-today] {
+  background: var(--desk-accent-strong);
+  color: #fff;
+  font-weight: 700;
+}
+
+.day[data-today]:hover {
+  background: var(--desk-accent-strong-hover);
+}
+
+.day:focus-visible,
+.today:focus-visible,
+.pager:focus-visible {
+  outline: 2px solid var(--desk-focus);
+  outline-offset: -2px;
+}

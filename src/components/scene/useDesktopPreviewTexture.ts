@@ -1,21 +1,27 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useThree } from '@react-three/fiber';
 import { CanvasTexture, SRGBColorSpace } from 'three';
+import { customisation } from '../../config/customisation';
 import { SCREEN } from '../../config/scene';
-import { DESKTOP_SHORTCUT } from '../../config/theme';
-import { APPS } from '../../apps/registry';
+import { LOCK_SCREEN } from '../../config/theme';
 import { useDeviceTier } from '../../hooks/useDeviceTier';
 import { useViewportSize } from '../../hooks/useViewportSize';
 import { loadImage } from '../../lib/images';
 import { clamp } from '../../lib/math';
 import { onEveryMinute } from '../../lib/minuteTicker';
 import type { ScreenRect } from '../../types/scene';
-import { drawDesktopPreview, previewLayout, type PreviewImages } from './drawDesktopPreview';
+import { drawDesktopPreview, font, previewLayout, type PreviewImages } from './drawDesktopPreview';
 
-const WALLPAPER_URL = '/wallpaper.webp';
+/** The lock screen's text, loaded before painting so the canvas doesn't fall back to another font. */
+const FONTS = [
+  font(LOCK_SCREEN.time.weight, LOCK_SCREEN.time.size),
+  font(LOCK_SCREEN.time.weight, LOCK_SCREEN.time.size, true),
+  font(LOCK_SCREEN.date.weight, LOCK_SCREEN.date.size),
+  font(LOCK_SCREEN.date.weight, LOCK_SCREEN.date.size, true),
+];
 
 /**
- * Canvas texture of the desktop preview. It is as many pixels wide as the
+ * Canvas texture of the desktop preview (the lock screen). It is as many pixels wide as the
  * screen will be on the display when the camera arrives, so it never looks
  * softer than the DOM desktop that replaces it. Rebuilt when the window is
  * resized; redrawn when fonts/images arrive and as each minute starts, for the clock.
@@ -25,27 +31,15 @@ export function useDesktopPreviewTexture(screen: ScreenRect): CanvasTexture {
   const tier = useDeviceTier();
   const maxTextureSize = useThree((s) => s.gl.capabilities.maxTextureSize);
   const viewport = useViewportSize();
-  const [images, setImages] = useState<PreviewImages>(() => ({
-    wallpaper: null,
-    icons: APPS.map(() => null),
-    shortcut: null,
-  }));
+  const [images, setImages] = useState<PreviewImages>(() => ({ lockWallpaper: null }));
 
   useEffect(() => {
     let cancelled = false;
-    const assets = [
-      loadImage(WALLPAPER_URL),
-      loadImage(DESKTOP_SHORTCUT.icon),
-      ...APPS.map((app) => loadImage(app.iconSrc)),
-    ];
-    void Promise.all([Promise.allSettled(assets), document.fonts.ready.catch(() => undefined)]).then(
-      ([[wallpaper, shortcut, ...icons]]) => {
-        if (cancelled) return;
-        setImages({
-          wallpaper: wallpaper?.status === 'fulfilled' ? wallpaper.value : null,
-          icons: icons.map((result) => (result.status === 'fulfilled' ? result.value : null)),
-          shortcut: shortcut?.status === 'fulfilled' ? shortcut.value : null,
-        });
+    const wallpaper = customisation.wallpaper ? loadImage(LOCK_SCREEN.wallpaper) : Promise.resolve(null);
+    const fonts = Promise.all(FONTS.map((spec) => document.fonts.load(spec))).catch(() => undefined);
+    void Promise.all([wallpaper.catch(() => null), fonts, document.fonts.ready.catch(() => undefined)]).then(
+      ([lockWallpaper]) => {
+        if (!cancelled) setImages({ lockWallpaper });
       },
     );
     return () => {

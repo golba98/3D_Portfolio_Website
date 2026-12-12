@@ -1,4 +1,7 @@
 import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react';
+import { customisation } from '../../config/customisation';
+import { Symbolic } from '../icons/Symbolic';
+import type { SymbolicName } from '../icons/symbolicSet';
 import { Icon, type IconName } from '../icons/Icon';
 import { useAppFrame, type WindowFrame } from './frame';
 import styles from './HeaderBar.module.css';
@@ -53,8 +56,9 @@ export function HeaderBar({ title, subtitle, start, end, variant = 'default', tr
   );
 }
 
-/** Maximise (or leave fullscreen) and close, as with button-layout 'appmenu:maximize,close'. */
+/** The window buttons: close, and maximise (or leave fullscreen) before it with my 'appmenu:maximize,close'. */
 function WindowControls({ frame }: { frame: WindowFrame }) {
+  const maximise = customisation.windowButtons === 'appmenu:maximize,close';
   const fullscreen = frame.mode === 'fullscreen';
   const restorable = frame.mode === 'maximized' || frame.mode === 'tiled-left' || frame.mode === 'tiled-right';
   const [label, icon]: [string, IconName] = fullscreen
@@ -64,15 +68,17 @@ function WindowControls({ frame }: { frame: WindowFrame }) {
       : ['Maximise', 'maximize'];
   return (
     <>
-      <button
-        type="button"
-        className={styles.control}
-        aria-label={`${label} ${frame.appTitle}`}
-        title={label}
-        onClick={fullscreen ? frame.toggleFullscreen : frame.toggleMaximize}
-      >
-        <Icon name={icon} size={12} strokeWidth={2.4} />
-      </button>
+      {(maximise || fullscreen) && (
+        <button
+          type="button"
+          className={styles.control}
+          aria-label={`${label} ${frame.appTitle}`}
+          title={label}
+          onClick={fullscreen ? frame.toggleFullscreen : frame.toggleMaximize}
+        >
+          <Icon name={icon} size={16} strokeWidth={2.4} />
+        </button>
+      )}
       <button
         type="button"
         className={styles.control}
@@ -80,7 +86,7 @@ function WindowControls({ frame }: { frame: WindowFrame }) {
         title="Close"
         onClick={frame.close}
       >
-        <Icon name="close" size={14} strokeWidth={2.2} />
+        <Icon name="close" size={16} strokeWidth={2.2} />
       </button>
     </>
   );
@@ -88,6 +94,8 @@ function WindowControls({ frame }: { frame: WindowFrame }) {
 
 interface HeaderButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon: IconName;
+  /** An Adwaita glyph with no phone counterpart; drawn instead of `icon`. */
+  symbolic?: SymbolicName;
   /** Accessible name; icon-only buttons show it as a tooltip too. */
   label: string;
   /** Visible text after the icon. */
@@ -96,7 +104,7 @@ interface HeaderButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 /** A flat header-bar button (icon, or icon + text); `suggested` fills it with the accent. */
-export function HeaderButton({ icon, label, text, suggested, className, ...rest }: HeaderButtonProps) {
+export function HeaderButton({ icon, symbolic, label, text, suggested, className, ...rest }: HeaderButtonProps) {
   return (
     <button
       type="button"
@@ -106,7 +114,7 @@ export function HeaderButton({ icon, label, text, suggested, className, ...rest 
       title={text ? undefined : label}
       {...rest}
     >
-      <Icon name={icon} size={16} strokeWidth={2} />
+      {symbolic ? <Symbolic name={symbolic} /> : <Icon name={icon} size={16} strokeWidth={2} />}
       {text && <span>{text}</span>}
     </button>
   );

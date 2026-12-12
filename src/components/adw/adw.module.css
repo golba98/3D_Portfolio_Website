@@ -261,7 +261,7 @@
 }
 
 .button:active {
-  background: rgb(255 255 255 / 0.3);
+  background: var(--desk-button-active);
 }
 
 .button:focus-visible {
@@ -368,6 +368,12 @@
   }
 }
 
+@media (pointer: coarse) {
+  :global([data-desktop-scheme='light']) .actionRow[data-activatable]:active {
+    background: var(--desk-active);
+  }
+}
+
 /* On the phone shell: iOS inset grouped lists, flat with hairline separators. */
 :global([data-platform='ios']) .list,
 :global([data-platform='ios']) .card {
@@ -377,4 +383,219 @@
 
 :global([data-platform='ios']) .list > * + * {
   border-top: 0.5px solid var(--ios-separator);
+}
+
+/* AdwPreferencesGroup's header: title and description, with an optional widget at the end. */
+.groupHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.groupHeader .groupTitle {
+  margin: 0;
+}
+
+.groupHeader .groupDescription {
+  margin: 2px 0 0;
+}
+
+/* .destructive-action */
+.destructive {
+  background: var(--desk-danger-bg);
+  color: #fff;
+}
+
+.destructive:hover {
+  background: color-mix(in srgb, var(--desk-danger-bg) 88%, #fff);
+}
+
+/* .circular: icon buttons in a 34px circle. */
+.circular {
+  width: 34px;
+  min-width: 34px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+/* .osd: dark translucent buttons over images (carousel arrows). */
+.osd {
+  background: rgb(0 0 0 / 0.65);
+  color: #fff;
+}
+
+.osd:hover {
+  background: rgb(0 0 0 / 0.75);
+}
+
+/* GtkSwitch: a 46×26 pill with a 20px knob that slides across when on. */
+.switch {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--desk-button-active);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.switch[aria-checked='true'] {
+  background: var(--desk-accent-strong);
+}
+
+.switch[aria-checked='true']::after {
+  transform: translateX(20px);
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--desk-focus);
+  outline-offset: 2px;
+}
+
+/* AdwStatusPage: a large dim icon, a title and a description, centred. */
+.statusPage {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  min-height: 100%;
+  padding: 36px 12px;
+  text-align: center;
+}
+
+.statusPage > svg {
+  margin-bottom: 24px;
+  opacity: 0.5;
+}
+
+.statusTitle {
+  font-size: var(--text-title-1);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.statusDescription {
+  max-width: 480px;
+  line-height: 1.5;
+}
+
+/* GtkSearchEntry: a 34px rounded field with the search icon and a clear button. */
+.entry {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 4px 0 9px;
+  border-radius: var(--radius-button);
+  background: var(--desk-button);
+  color: var(--desk-fg);
+  transition: box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.entry:focus-within {
+  box-shadow: inset 0 0 0 2px var(--desk-focus);
+}
+
+.entry > svg {
+  flex: none;
+  opacity: 0.6;
+}
+
+.entry input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.entry input:focus-visible {
+  outline: none;
+}
+
+.entry input::placeholder {
+  color: var(--desk-fg-subtle);
+}
+
+.entry input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.entryClear {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  opacity: 0.7;
+}
+
+.entryClear:hover {
+  opacity: 1;
+  background: var(--desk-hover);
+}
+
+/* AdwViewSwitcher (wide): icon-and-label buttons side by side in the header bar. */
+.viewSwitcher {
+  display: flex;
+  gap: 6px;
+}
+
+.viewSwitcherButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.viewSwitcherButton:hover {
+  background: var(--desk-hover);
+}
+
+.viewSwitcherButton[aria-current='page'] {
+  background: var(--desk-selected);
+}
+
+/* AdwAvatar: initials on a coloured gradient. */
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  background: linear-gradient(to bottom, #4fd2fd, #1c71d8);
+  color: #fff;
+  font-weight: 700;
 }

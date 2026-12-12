@@ -10,19 +10,23 @@ import {
 import { profile } from '../../data/profile';
 import { HeaderBar, HeaderLink } from '../../components/adw/HeaderBar';
 import { ToolbarView } from '../../components/adw/ToolbarView';
+import { LinkButton } from '../../components/adw/Button';
+import { useAppFrame } from '../../components/adw/frame';
 import type { AppProps } from '../../types/apps';
-import { ActionRow } from '../shared/ActionRow';
-import ui from '../shared/ui.module.css';
+import { ActionRow } from '../../components/adw/ActionRow';
+import ui from '../../components/adw/adw.module.css';
 import styles from './About.module.css';
 
 /** Laid out like a contact card in GNOME Contacts. */
 export default function About({ openApp }: AppProps) {
+  // The phone keeps the CV in its navigation bar; the desktop gives it a pill under the name.
+  const onPhone = useAppFrame()?.kind === 'mobile';
   return (
     <ToolbarView
       top={
         <HeaderBar
           title="About"
-          end={<HeaderLink icon="download" label="Download CV (PDF)" href={profile.resumeUrl} download />}
+          end={onPhone && <HeaderLink icon="download" label="Download CV (PDF)" href={profile.resumeUrl} download />}
         />
       }
     >
@@ -35,6 +39,18 @@ export default function About({ openApp }: AppProps) {
           <p className={ui.muted}>
             {profile.role} · {profile.location}
           </p>
+          {!onPhone && (
+            <LinkButton
+              className={styles.cv}
+              variant="suggested"
+              pill
+              icon="download"
+              href={profile.resumeUrl}
+              download
+            >
+              Download CV (PDF)
+            </LinkButton>
+          )}
         </header>
 
         <div className={`${ui.card} ${styles.intro}`}>

@@ -3,7 +3,7 @@ import { Icon, type IconName } from '../../components/icons/Icon';
 import { projectsSection } from '../../data/projects';
 import { projectCategories, searchProjects } from '../../lib/projectSearch';
 import type { ProjectCategory } from '../../types/content';
-import ui from '../shared/ui.module.css';
+import ui from '../../components/adw/adw.module.css';
 import styles from './Projects.module.css';
 
 const categoryIcons: Record<ProjectCategory, IconName> = {

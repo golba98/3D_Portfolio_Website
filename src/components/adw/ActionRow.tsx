@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { Icon, type IconName } from '../../components/icons/Icon';
-import ui from './ui.module.css';
+import { Icon, type IconName } from '../icons/Icon';
+import ui from './adw.module.css';
 
 interface ActionRowProps {
   title: ReactNode;

@@ -15,6 +15,13 @@
   --text-lg: 1.125rem;
   --text-xl: 1.5rem;
   --text-2xl: 2rem;
+  /* libadwaita's type scale on its 11pt base */
+  --text-title-1: 26.67px;
+  --text-title-2: 20px;
+  --text-title-4: 17.33px;
+  --text-heading: 14.67px;
+  --text-body: 14.67px;
+  --text-caption: 12px;
 
   /* World (3D landing) */
   --world-bg: #050506;
@@ -58,6 +65,36 @@
   --desk-danger: #ff938c;
   --desk-danger-bg: #c01c28;
   --desk-overview: rgb(0 0 0 / 0.55);
+  /* The desktop shell sets the accent per style (config/theme.ts accentVars); these are teal's. */
+  --desk-accent-bg: #2190a4;
+  --desk-accent-on-dark: #7bdff4;
+  --desk-button-active: rgb(255 255 255 / 0.3);
+  --desk-accent-strong-active: #007387;
+  --desk-dialog: #36363a;
+  --desk-thumbnail: #39393d;
+  --desk-secondary-sidebar: #28282c;
+  --desk-shade: rgb(0 0 6 / 0.25);
+  --desk-window-outline: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+  --desk-toast: #505053;
+  --desk-focus: color-mix(in srgb, var(--desk-accent) 50%, transparent);
+
+  /* GNOME Shell: top bar, menus, Quick Settings, Activities */
+  --shell-panel: #000000;
+  --shell-panel-fg: #ffffff;
+  --shell-panel-hover: rgb(255 255 255 / 0.17);
+  --shell-panel-active: rgb(255 255 255 / 0.28);
+  --shell-fg: #ffffff;
+  --shell-fg-muted: rgb(255 255 255 / 0.7);
+  --shell-popover: #36363a;
+  --shell-popover-border: rgb(255 255 255 / 0.08);
+  --shell-button: rgb(255 255 255 / 0.1);
+  --shell-button-hover: rgb(255 255 255 / 0.15);
+  --shell-button-active: rgb(255 255 255 / 0.25);
+  --shell-dash: #38383b;
+  --shell-overview: #222226;
+  --shell-tooltip: rgb(0 0 0 / 0.9);
+  --shell-tooltip-fg: #ffffff;
+  --shell-shadow: 0 2px 6px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.35);
 
   /* Terminal (kitty with the xterm palette, like the real machine) */
   --term-bg: #000000;
@@ -75,6 +112,13 @@
   --radius-window: 15px;
   --radius-button: 9px;
   --radius-pill: 999px;
+  --radius-card: 12px;
+  --radius-menu: 9px;
+  --radius-popover: 15px;
+  --radius-shell-menu: 20px;
+  --radius-shell-item: 12px;
+  --radius-quick-settings: 36px;
+  --radius-calendar: 30px;
   /* Layered so the shadow stays soft at every size; a focused window adds --shadow-window-focus on top. */
   --shadow-window-inactive: 0 1px 2px rgb(0 0 0 / 0.26), 0 3px 8px rgb(0 0 0 / 0.16), 0 8px 20px rgb(0 0 0 / 0.2);
   --shadow-window-focus: 0 4px 10px rgb(0 0 0 / 0.12), 0 14px 32px rgb(0 0 0 / 0.26), 0 30px 60px rgb(0 0 0 / 0.18);
@@ -95,6 +139,8 @@
   --duration-popover: 140ms;
   --duration-close: 160ms;
   --delay-label: 150ms;
+  --duration-lock: 300ms;
+  --delay-lock-hint: 4000ms;
   /* Springs as linear() curves, each with the time it takes to settle. */
   --spring-window: linear(
     0,
@@ -181,6 +227,8 @@
     --duration-popover: 0ms;
     --duration-close: 0ms;
     --delay-label: 0ms;
+    --duration-lock: 0ms;
+    --delay-lock-hint: 0ms;
     --spring-window-duration: 0ms;
     --spring-overview-duration: 0ms;
     --spring-dock-duration: 0ms;
@@ -189,4 +237,75 @@
     --dock-near-lift: 0px;
     --dock-near-scale: 1;
   }
+}
+
+/*
+  Tokens defined from other tokens are worked out where they're declared, so
+  the desktop shell (with its own accent and, in light style, palette)
+  declares them again.
+*/
+[data-desktop-scheme] {
+  --desk-surface: var(--desk-window);
+  --desk-surface-2: var(--desk-headerbar);
+  --desk-surface-3: var(--desk-popover);
+  --shadow-window: var(--shadow-window-inactive), var(--shadow-window-focus);
+  --desk-focus: color-mix(in srgb, var(--desk-accent) 50%, transparent);
+  --focus-ring: 0 0 0 2px var(--desk-focus);
+}
+
+/*
+  libadwaita's light style, for the desktop shell when Dark Style is off
+  (data-desktop-scheme on DesktopShell). Muted text is a little stronger than
+  libadwaita's 55% dim labels so it passes WCAG AA on every surface.
+*/
+[data-desktop-scheme='light'] {
+  color-scheme: light;
+  scrollbar-color: rgb(0 0 6 / 0.3) transparent;
+  --desk-window: #fafafb;
+  --desk-view: #ffffff;
+  --desk-headerbar: #ffffff;
+  --desk-headerbar-backdrop: #fafafb;
+  --desk-headerbar-shade: rgb(0 0 6 / 0.12);
+  --desk-sidebar: #ebebed;
+  --desk-sidebar-backdrop: #f2f2f4;
+  --desk-secondary-sidebar: #f3f3f5;
+  --desk-card: #ffffff;
+  --desk-card-shade: rgb(0 0 6 / 0.07);
+  --desk-dialog: #fafafb;
+  --desk-popover: #ffffff;
+  --desk-thumbnail: #ffffff;
+  --desk-shade: rgb(0 0 6 / 0.07);
+  --desk-hover: rgb(0 0 6 / 0.05);
+  --desk-active: rgb(0 0 6 / 0.12);
+  --desk-selected: rgb(0 0 6 / 0.08);
+  --desk-button: rgb(0 0 6 / 0.08);
+  --desk-button-hover: rgb(0 0 6 / 0.12);
+  --desk-button-active: rgb(0 0 6 / 0.25);
+  --desk-border: rgb(0 0 6 / 0.1);
+  --desk-border-strong: rgb(0 0 6 / 0.18);
+  --desk-fg: rgb(0 0 6 / 0.8);
+  --desk-fg-muted: rgb(0 0 6 / 0.66);
+  --desk-fg-subtle: rgb(0 0 6 / 0.6);
+  --desk-success: #1b8553;
+  --desk-warning: #9c6e03;
+  --desk-danger: #c30000;
+  --desk-danger-bg: #e01b24;
+  --desk-window-outline: inset 0 0 0 1px rgb(0 0 6 / 0.1);
+  --desk-focus: color-mix(in srgb, var(--desk-accent) 70%, transparent);
+  --shadow-window-inactive: 0 1px 3px 1px rgb(0 0 6 / 0.09), 0 2px 14px 5px rgb(0 0 6 / 0.05);
+  --shadow-window-focus: 0 2px 8px 2px rgb(0 0 6 / 0.1), 0 3px 20px 10px rgb(0 0 6 / 0.07);
+
+  --shell-panel: #fafafb;
+  --shell-panel-fg: #222226;
+  --shell-panel-hover: rgb(34 34 38 / 0.1);
+  --shell-panel-active: rgb(34 34 38 / 0.18);
+  --shell-fg: #222226;
+  --shell-fg-muted: rgb(34 34 38 / 0.72);
+  --shell-popover: #fafafb;
+  --shell-popover-border: rgb(0 0 6 / 0.1);
+  --shell-button: rgb(34 34 38 / 0.08);
+  --shell-button-hover: rgb(34 34 38 / 0.12);
+  --shell-button-active: rgb(34 34 38 / 0.2);
+  --shell-dash: #ebebed;
+  --shell-shadow: 0 2px 6px rgb(0 0 6 / 0.12), 0 8px 24px rgb(0 0 6 / 0.16);
 }

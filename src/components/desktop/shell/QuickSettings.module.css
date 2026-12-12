@@ -1,0 +1,206 @@
+/* GNOME's Quick Settings menu: 18px padding, 12px between items, two columns of toggles. */
+.panel {
+  display: grid;
+  gap: 12px;
+  width: 364px;
+}
+
+.system {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.round {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--shell-button);
+  color: inherit;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.round:hover,
+.sliderIcon:is(button):hover {
+  background: var(--shell-button-hover);
+}
+
+.round:active,
+.round[aria-expanded='true'] {
+  background: var(--shell-button-active);
+}
+
+/* The power menu opens inside the panel, as a card. */
+.submenu {
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 24px;
+  background: var(--shell-button);
+}
+
+.submenuTitle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px 6px;
+  font-weight: 700;
+}
+
+.sliderRow {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: center;
+  gap: 6px;
+}
+
+.sliderIcon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+/* The trough is 4px, the accent fills it up to a 16px handle. */
+.range {
+  --fill: calc(var(--value) * 1%);
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+
+.range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--desk-accent-bg) var(--fill), var(--shell-button-active) var(--fill));
+}
+
+.range::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--shell-button-active);
+}
+
+.range::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--desk-accent-bg);
+}
+
+.range::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.08),
+    0 1px 3px rgb(0 0 0 / 0.35);
+  appearance: none;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.08),
+    0 1px 3px rgb(0 0 0 / 0.35);
+}
+
+.range:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+
+.range:focus-visible {
+  outline: 2px solid var(--desk-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-pill);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+/* .quick-toggle: a 48px pill, the accent fill when on. */
+.tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--shell-button);
+  color: inherit;
+  text-align: start;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.tile:hover {
+  background: var(--shell-button-hover);
+}
+
+.tile[aria-pressed='true'] {
+  background: var(--desk-accent-strong);
+  color: #fff;
+}
+
+.tile[aria-pressed='true']:hover {
+  background: var(--desk-accent-strong-hover);
+}
+
+.tile[aria-pressed='true']:active {
+  background: var(--desk-accent-strong-active);
+}
+
+.tile svg {
+  flex: none;
+}
+
+.tileText {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.tileTitle,
+.tileSubtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tileTitle {
+  font-weight: 700;
+}
+
+.tileSubtitle {
+  font-size: var(--text-caption);
+}
+
+.tile:focus-visible,
+.round:focus-visible,
+.sliderIcon:focus-visible {
+  outline: 2px solid var(--desk-focus);
+  outline-offset: 2px;
+}

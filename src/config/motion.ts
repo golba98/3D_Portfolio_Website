@@ -18,6 +18,10 @@ export const DURATION = {
   close: 0.16,
   /** How long the pointer rests on a dock icon before its name shows. */
   labelDelay: 0.15,
+  /** The lock screen fading away on unlock (GNOME's CROSSFADE_TIME). */
+  lock: 0.3,
+  /** How long the lock screen waits before showing how to unlock (GNOME's HINT_TIMEOUT). */
+  lockHintDelay: 4,
 } as const;
 
 export type Bezier = readonly [number, number, number, number];
@@ -74,6 +78,14 @@ export const DOCK_MOTION = {
   launchHeight: 10,
 } as const;
 
+export const LOCK_MOTION = {
+  /** On unlock the clock rises this far (px) as it fades (GNOME's FADE_OUT_TRANSLATION). */
+  rise: 200,
+  /** A swipe up unlocks past this distance (px) or this speed (px/ms). */
+  swipeDistance: 120,
+  swipeVelocity: 0.5,
+} as const;
+
 /** The phone OS keeps its own, slightly longer, iOS-like timings. */
 export const PHONE_MOTION = {
   app: 0.3,
@@ -103,6 +115,7 @@ export const TRANSITION = {
   popover: { duration: DURATION.popover, ease: EASE.out },
   slide: { duration: DURATION.slide, ease: EASE.out },
   quick: { duration: DURATION.fast, ease: EASE.out },
+  lock: { duration: DURATION.lock, ease: EASE.out },
 } as const;
 
 /** Sampling interval for CSS `linear()` springs, like framer-motion's. */

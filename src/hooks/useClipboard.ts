@@ -12,7 +12,8 @@ export function useClipboard() {
     [],
   );
 
-  async function copy(text: string) {
+  /** Resolves to what happened ('Copied', or the failure text), or undefined if a later copy replaced it. */
+  async function copy(text: string): Promise<string | undefined> {
     const current = ++attempt.current;
     window.clearTimeout(timer.current);
     let result = 'Copied';
@@ -24,6 +25,7 @@ export function useClipboard() {
     if (attempt.current !== current) return;
     setFeedback(result);
     if (result === 'Copied') timer.current = window.setTimeout(() => setFeedback(''), 1800);
+    return result;
   }
   return { copied: feedback === 'Copied', failed: Boolean(feedback && feedback !== 'Copied'), feedback, copy };
 }

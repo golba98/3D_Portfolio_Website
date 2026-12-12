@@ -1,28 +1,28 @@
-/* A GNOME popover menu: dark popover colour, 12px radius, 6px padding. */
+/* gnome-shell's window menu: a popup menu, 20px corners, 12px rows. */
 .menu {
   position: fixed;
-  z-index: 3000;
+  z-index: 2600;
   display: grid;
   min-width: 230px;
   padding: 6px;
-  border-radius: var(--radius-lg);
-  background: var(--desk-popover);
+  border-radius: var(--radius-shell-menu);
+  background: var(--shell-popover);
   box-shadow:
-    0 0 0 1px rgb(0 0 6 / 0.5),
-    0 4px 16px rgb(0 0 0 / 0.45);
-  color: var(--desk-fg);
+    0 0 0 1px var(--shell-popover-border),
+    var(--shell-shadow);
+  color: var(--shell-fg);
   font-family: var(--font-sans);
-  font-size: var(--text-md);
+  font-size: var(--text-body);
 }
 
 .item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 34px;
-  padding: 0 10px;
+  gap: 12px;
+  min-height: 36px;
+  padding: 9px 12px;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-shell-item);
   background: transparent;
   color: inherit;
   text-align: left;
@@ -30,16 +30,16 @@
 
 .item:hover,
 .item:focus-visible {
-  background: var(--desk-hover);
-  outline: none;
+  background: var(--shell-button);
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--desk-focus);
+  outline-offset: -2px;
 }
 
 .item:active {
-  background: var(--desk-active);
-}
-
-.item[aria-current] {
-  color: var(--desk-accent);
+  background: var(--shell-button-active);
 }
 
 .label {
@@ -48,6 +48,6 @@
 
 .separator {
   height: 1px;
-  margin: 6px 4px;
-  background: var(--desk-border-strong);
+  margin: 6px 12px;
+  background: var(--shell-button);
 }

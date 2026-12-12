@@ -3,12 +3,12 @@
  * They are compiled out of production builds.
  */
 function hasFlag(name: string): boolean {
-  if (!import.meta.env.DEV) return false;
+  if (!import.meta.env.DEV || typeof window === 'undefined') return false;
   return new URLSearchParams(window.location.search).has(name);
 }
 
 function flagValue(name: string): string | null {
-  if (!import.meta.env.DEV) return null;
+  if (!import.meta.env.DEV || typeof window === 'undefined') return null;
   return new URLSearchParams(window.location.search).get(name);
 }
 
@@ -23,4 +23,13 @@ export const debugFlags = {
    * monitor, until `window.__revealDesktop()`, so tests can compare the two frames.
    */
   holdHandoff: (): boolean => hasFlag('handoff'),
+  /**
+   * `?stock` puts every desktop customisation back to stock GNOME;
+   * `?stock=dashToDock,accent` only those (config/customisation.ts).
+   */
+  stockFlags: (): string[] | null => {
+    const value = flagValue('stock');
+    if (value === null) return null;
+    return value.split(',').filter(Boolean);
+  },
 };

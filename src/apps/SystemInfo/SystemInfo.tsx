@@ -2,15 +2,21 @@ import { hardware, knownHardware } from '../../data/hardware';
 import { interests } from '../../data/background';
 import { siteInfo } from '../../data/site';
 import { HeaderBar } from '../../components/adw/HeaderBar';
+import { useAppFrame } from '../../components/adw/frame';
+import { SettingsAbout } from './SettingsAbout';
 import { ToolbarView } from '../../components/adw/ToolbarView';
 import type { AppProps } from '../../types/apps';
-import ui from '../shared/ui.module.css';
+import ui from '../../components/adw/adw.module.css';
 import styles from './SystemInfo.module.css';
 
 const PC_INTEREST = interests.find((interest) => interest.startsWith('PC building'));
 
-/** Laid out like GNOME Settings → System → About. */
+/** GNOME Settings → System → About on the desktop; the phone keeps its single page. */
 export default function SystemInfo(_props: AppProps) {
+  return useAppFrame()?.kind === 'mobile' ? <PhoneSystemInfo /> : <SettingsAbout />;
+}
+
+function PhoneSystemInfo() {
   const specs = [{ label: 'Device Name', value: hardware.hostname }, ...knownHardware()];
 
   return (

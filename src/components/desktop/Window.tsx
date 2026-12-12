@@ -7,11 +7,14 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { getApp } from '../../apps/registry';
+import { customisation } from '../../config/customisation';
 import { isEditableTarget } from '../../lib/dom';
 import { MIN_WINDOW_SIZE, WORKSPACE_INSETS, useWindows } from '../../store/windows';
 import type { Bounds, DesktopWindow, SnapTarget } from '../../types/windows';
 import { AppFrameContext, type WindowFrame } from '../adw/frame';
+import { ToastOverlay } from '../adw/Toast';
 import { Icon } from '../icons/Icon';
+import { IconSubstituteContext } from '../icons/iconSubstitute';
 import { AppHost } from './AppHost';
 import { useWindowMotion } from './useWindowMotion';
 import { WindowMenu } from './WindowMenu';
@@ -74,7 +77,9 @@ export function Window({ win }: WindowProps) {
   } = useWindows.getState();
   const setTitle = useCallback((title: string) => useWindows.getState().setTitle(win.id, title), [win.id]);
   const title = win.title ?? app.title;
-  const kitty = app.chrome === 'kitty';
+  // Without my kitty setup the terminal is a libadwaita app like the rest (Console's look).
+  const kitty = app.chrome === 'kitty' && customisation.kittyTerminal;
+  const chrome = kitty ? 'kitty' : 'adwaita';
   const [interacting, setInteracting] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const section = useRef<HTMLElement>(null);
@@ -207,7 +212,7 @@ export function Window({ win }: WindowProps) {
       ref={section}
       className={styles.window}
       data-focused={focused}
-      data-chrome={app.chrome}
+      data-chrome={kitty ? 'kitty' : undefined}
       data-mode={mode}
       data-layout={laidOut}
       data-interacting={interacting}
@@ -230,36 +235,41 @@ export function Window({ win }: WindowProps) {
       <div ref={surface} className={styles.surface}>
         <div ref={zoom} className={styles.zoom}>
           {kitty && !fullscreen && (
-            <header
-              className={styles.titlebar}
-              onPointerDown={startDrag}
-              onDoubleClick={(e) => !(e.target as HTMLElement).closest('button') && frame.toggleMaximize()}
-              onContextMenu={openMenu}
-            >
-              <h2 className={styles.title}>{title}</h2>
-              <button
-                type="button"
-                className={styles.control}
-                aria-label={restorable ? `Restore ${app.title}` : `Maximise ${app.title}`}
-                title={restorable ? 'Restore' : 'Maximise'}
-                onClick={() => (restorable ? restore(win.id) : toggleMaximize(win.id))}
+            // kitty draws its own plain glyphs, not the icon theme's.
+            <IconSubstituteContext.Provider value={null}>
+              <header
+                className={styles.titlebar}
+                onPointerDown={startDrag}
+                onDoubleClick={(e) => !(e.target as HTMLElement).closest('button') && frame.toggleMaximize()}
+                onContextMenu={openMenu}
               >
-                <Icon name={restorable ? 'restore' : 'maximize'} size={15} strokeWidth={1.6} />
-              </button>
-              <button
-                type="button"
-                className={styles.control}
-                aria-label={`Close ${app.title}`}
-                title="Close"
-                onClick={() => close(win.id)}
-              >
-                <Icon name="close" size={16} strokeWidth={1.6} />
-              </button>
-            </header>
+                <h2 className={styles.title}>{title}</h2>
+                <button
+                  type="button"
+                  className={styles.control}
+                  aria-label={restorable ? `Restore ${app.title}` : `Maximise ${app.title}`}
+                  title={restorable ? 'Restore' : 'Maximise'}
+                  onClick={() => (restorable ? restore(win.id) : toggleMaximize(win.id))}
+                >
+                  <Icon name={restorable ? 'restore' : 'maximize'} size={15} strokeWidth={1.6} />
+                </button>
+                <button
+                  type="button"
+                  className={styles.control}
+                  aria-label={`Close ${app.title}`}
+                  title="Close"
+                  onClick={() => close(win.id)}
+                >
+                  <Icon name="close" size={16} strokeWidth={1.6} />
+                </button>
+              </header>
+            </IconSubstituteContext.Provider>
           )}
-          <div className={styles.content} data-chrome={app.chrome ?? 'adwaita'}>
+          <div className={styles.content} data-chrome={chrome}>
             <AppFrameContext.Provider value={frame}>
-              <AppHost key={win.openCount} appId={win.appId} arg={win.arg} openApp={open} setTitle={setTitle} />
+              <ToastOverlay>
+                <AppHost key={win.openCount} appId={win.appId} arg={win.arg} openApp={open} setTitle={setTitle} />
+              </ToastOverlay>
             </AppFrameContext.Provider>
           </div>
         </div>

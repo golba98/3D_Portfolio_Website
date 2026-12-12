@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { menuKeyHandler } from '../../lib/menuKeys';
 import type { WindowMode } from '../../types/windows';
-import { Icon, type IconName } from '../icons/Icon';
+import { Symbolic } from '../icons/Symbolic';
+import { useShellPortal } from './shell/portal';
 import styles from './WindowMenu.module.css';
 
 interface WindowMenuActions {
@@ -22,9 +24,10 @@ interface WindowMenuProps {
   onDismiss: () => void;
 }
 
-/** GNOME Shell's window menu, from right-clicking a title bar. */
+/** GNOME Shell's window menu, from right-clicking a title bar: plain labels, a check by the active layout. */
 export function WindowMenu({ x, y, mode, actions, onDismiss }: WindowMenuProps) {
   const root = useRef<HTMLDivElement>(null);
+  const portal = useShellPortal();
   const [position, setPosition] = useState({ x, y });
   const restorable = mode === 'maximized' || mode === 'tiled-left' || mode === 'tiled-right';
 
@@ -42,19 +45,6 @@ export function WindowMenu({ x, y, mode, actions, onDismiss }: WindowMenuProps) 
       if (!root.current?.contains(event.target as Node)) onDismiss();
     };
     const onKey = (event: KeyboardEvent): void => {
-      if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-        const items = Array.from(root.current?.querySelectorAll<HTMLButtonElement>('button') ?? []);
-        if (!items.length) return;
-        event.preventDefault();
-        const current = items.findIndex((item) => item === document.activeElement);
-        const index =
-          event.key === 'Home'
-            ? 0
-            : event.key === 'End'
-              ? items.length - 1
-              : (current + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-        items[index]?.focus();
-      }
       if (event.key === 'Escape') {
         event.stopPropagation();
         onDismiss();
@@ -70,32 +60,18 @@ export function WindowMenu({ x, y, mode, actions, onDismiss }: WindowMenuProps) 
     };
   }, [onDismiss]);
 
-  const items: ReadonlyArray<{ label: string; icon: IconName; run: () => void; checked?: boolean } | 'separator'> = [
-    {
-      label: restorable ? 'Restore' : 'Maximise',
-      icon: restorable ? 'restore' : 'maximize',
-      run: actions.maximize,
-    },
-    {
-      label: 'Tile Left',
-      icon: 'tile-left',
-      run: actions.tileLeft,
-      checked: mode === 'tiled-left',
-    },
-    {
-      label: 'Tile Right',
-      icon: 'tile-right',
-      run: actions.tileRight,
-      checked: mode === 'tiled-right',
-    },
+  const items: ReadonlyArray<{ label: string; run: () => void; checked?: boolean } | 'separator'> = [
+    { label: 'Minimise', run: actions.minimize },
+    { label: restorable ? 'Restore' : 'Maximise', run: actions.maximize },
+    { label: 'Tile Left', run: actions.tileLeft, checked: mode === 'tiled-left' },
+    { label: 'Tile Right', run: actions.tileRight, checked: mode === 'tiled-right' },
     {
       label: mode === 'fullscreen' ? 'Leave Fullscreen' : 'Fullscreen',
-      icon: mode === 'fullscreen' ? 'unfullscreen' : 'fullscreen',
       run: actions.fullscreen,
+      checked: mode === 'fullscreen',
     },
     'separator',
-    { label: 'Minimise', icon: 'minimize', run: actions.minimize },
-    { label: 'Close', icon: 'close', run: actions.close },
+    { label: 'Close', run: actions.close },
   ];
 
   return createPortal(
@@ -105,6 +81,7 @@ export function WindowMenu({ x, y, mode, actions, onDismiss }: WindowMenuProps) 
       role="menu"
       aria-label="Window menu"
       style={{ left: position.x, top: position.y }}
+      onKeyDown={menuKeyHandler()}
     >
       {items.map((item, i) =>
         item === 'separator' ? (
@@ -121,12 +98,12 @@ export function WindowMenu({ x, y, mode, actions, onDismiss }: WindowMenuProps) 
               item.run();
             }}
           >
-            <Icon name={item.icon} size={16} strokeWidth={1.8} />
             <span className={styles.label}>{item.label}</span>
+            {item.checked && <Symbolic name="object-select" />}
           </button>
         ),
       )}
     </div>,
-    document.body,
+    portal,
   );
 }

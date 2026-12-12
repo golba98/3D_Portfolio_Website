@@ -1,20 +1,30 @@
-import { useEffect, useLayoutEffect, useState, type CSSProperties } from 'react';
+import { use, useEffect, useLayoutEffect, useState, type CSSProperties } from 'react';
 import { MotionConfig, motion } from 'framer-motion';
 import { EASE } from '../../config/motion';
 import { desktopHash } from '../../app/desktopRoute';
 import { isAppId } from '../../apps/registry';
 import { PHONE_CONTAIN } from '../../config/cameraPoses';
 import { TIMINGS } from '../../config/timings';
-import { useDetectedDevice, useEntryDevice } from '../../hooks/useEntryDevice';
+import { useDetectedDevice, useEntryDevice, type EntryDevice } from '../../hooks/useEntryDevice';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { debugFlags } from '../../lib/debugFlags';
 import { useSceneLayout } from '../../store/sceneLayout';
+import { resetShell, useShell } from '../../store/shell';
 import { useWindows } from '../../store/windows';
 import { usePhone } from '../phone/phoneStore';
-import { PhoneShell } from '../phone/PhoneShell';
-import { DesktopShell } from './DesktopShell';
+import { loadDesktopShell, loadPhoneShell, preloadShell } from './shellLoader';
 import styles from './Desktop.module.css';
+
+/** The GNOME desktop or the phone OS. Until its code is in, this suspends, before the crossfade starts. */
+function Shell({ entry }: { entry: EntryDevice }) {
+  if (entry === 'monitor') {
+    const { DesktopShell } = use(loadDesktopShell());
+    return <DesktopShell />;
+  }
+  const { PhoneShell } = use(loadPhoneShell());
+  return <PhoneShell />;
+}
 
 /** iPhone 15 Pro display, width / height, for when the model hasn't been measured (a deep link). */
 const FALLBACK_PHONE_ASPECT = 393 / 852;
@@ -45,6 +55,14 @@ export default function Desktop() {
       delete hook.__revealDesktop;
     };
   }, [holding]);
+  // The next visit to the desktop starts over: locked again if it comes through the monitor.
+  useEffect(() => resetShell, []);
+  // A computer's window can be resized into the other shell: fetch it once this one is showing.
+  useEffect(() => {
+    if (touch) return;
+    const timer = window.setTimeout(() => preloadShell(entry === 'monitor' ? 'phone' : 'monitor'), 2000);
+    return () => window.clearTimeout(timer);
+  }, [touch, entry]);
   useLayoutEffect(() => {
     function applyRoute() {
       const [base, shell, id, arg] = location.hash.split('/');
@@ -101,12 +119,15 @@ export default function Desktop() {
           duration: holding ? 0 : reducedMotion ? TIMINGS.reducedMotionFade : TIMINGS.desktopCrossfade,
           ease: EASE.out,
         }}
+        onAnimationComplete={() => {
+          if (!held) useShell.setState({ revealed: true });
+        }}
       >
         {entry === 'monitor' ? (
-          <DesktopShell />
+          <Shell entry="monitor" />
         ) : (
           <div className={framed ? styles.phoneFrame : styles.phoneFill} style={frameVars}>
-            <PhoneShell />
+            <Shell entry="phone" />
           </div>
         )}
       </motion.div>

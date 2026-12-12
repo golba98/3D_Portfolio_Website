@@ -5,12 +5,18 @@ import { ToolbarView } from '../../components/adw/ToolbarView';
 import { Icon } from '../../components/icons/Icon';
 import { useClipboard } from '../../hooks/useClipboard';
 import type { AppProps } from '../../types/apps';
-import { ActionRow } from '../shared/ActionRow';
-import ui from '../shared/ui.module.css';
+import { ActionRow } from '../../components/adw/ActionRow';
+import { useToast } from '../../components/adw/toastContext';
+import ui from '../../components/adw/adw.module.css';
 import styles from './Contact.module.css';
 
 export default function Contact(_props: AppProps) {
   const { copied, copy, feedback } = useClipboard();
+  // A desktop window shows the result as a toast; the phone shows it beside the button.
+  const toast = useToast();
+  const copyEmail = (): void => {
+    void copy(profile.email).then((result) => result && toast?.(result === 'Copied' ? 'Copied to clipboard' : result));
+  };
 
   return (
     <ToolbarView
@@ -44,14 +50,16 @@ export default function Contact(_props: AppProps) {
                 <button
                   type="button"
                   className={`${ui.button} ${ui.flat}`}
-                  onClick={() => void copy(profile.email)}
+                  onClick={copyEmail}
                   aria-label="Copy email address"
                   title="Copy"
                 >
                   <Icon name={copied ? 'check' : 'copy'} size={16} strokeWidth={2} />
-                  <span className={styles.copyFeedback} aria-live="polite">
-                    {feedback}
-                  </span>
+                  {!toast && (
+                    <span className={styles.copyFeedback} aria-live="polite">
+                      {feedback}
+                    </span>
+                  )}
                 </button>
               }
             />

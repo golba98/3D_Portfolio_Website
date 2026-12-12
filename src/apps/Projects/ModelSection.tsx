@@ -1,5 +1,5 @@
 import { codexa } from '../../data/model';
-import ui from '../shared/ui.module.css';
+import ui from '../../components/adw/adw.module.css';
 import { LossChart } from './LossChart';
 import styles from './Projects.module.css';
 

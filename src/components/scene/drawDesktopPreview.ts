@@ -1,19 +1,17 @@
 import { Vector3 } from 'three';
-import { DESKTOP_SHORTCUT, DESKTOP_THEME } from '../../config/theme';
+import { customisation } from '../../config/customisation';
+import { DESKTOP_THEME, LOCK_SCREEN, STOCK_WALLPAPER } from '../../config/theme';
 import { MONITOR_FOCUS } from '../../config/cameraPoses';
 import { SCREEN } from '../../config/scene';
-import { APPS } from '../../apps/registry';
 import { monitorFocusPose, type CameraState } from '../../lib/cameraMath';
-import { formatTopBarClock } from '../../lib/format';
+import { formatLockDate, formatTime } from '../../lib/format';
 import type { ScreenRect } from '../../types/scene';
-import { ICON_PATHS } from '../icons/paths';
+import { STATUS_ROW, statusIcons } from '../desktop/shell/status';
+import { paintSymbolic } from '../icons/paintSymbolic';
 
 export interface PreviewImages {
-  wallpaper: HTMLImageElement | null;
-  /** One per entry in APPS, in the same order; null until loaded. */
-  icons: readonly (HTMLImageElement | null)[];
-  /** The "View projects" shortcut's icon. */
-  shortcut: HTMLImageElement | null;
+  /** The lock screen's blurred wallpaper (null until loaded, or with the stock background). */
+  lockWallpaper: HTMLImageElement | null;
 }
 
 /** A size in CSS pixels. */
@@ -34,36 +32,70 @@ const REFERENCE_VIEWPORT: Size = { width: 1920, height: 1080 };
 
 const MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform || navigator.userAgent);
 
+/** The status icons the desktop starts with (store/shell.ts defaults). */
+const STATUS = statusIcons({ wired: true, volume: 70 });
+
+/** The text size macTextWeightShift was matched at (the old 13px top bar). */
+const SHIFT_SIZE = 13;
+
 /**
- * A canvas font that looks like the DOM's text at `weight`. Measure layout with
- * `exact` set: the lighter macOS weight is also narrower.
+ * A canvas font that looks like the DOM's text at `weight`. macOS thickens
+ * canvas text (theme.ts#macTextWeightShift) by about the same fraction of a
+ * pixel at any size, so the lighter weight that makes up for it shrinks as
+ * the text grows. Measure layout with `exact` set: a lighter weight is narrower.
  */
-function font(weight: number, size: number, exact = false): string {
-  const shift = MAC && !exact ? DESKTOP_THEME.macTextWeightShift : 0;
+export function font(weight: number, size: number, exact = false): string {
+  const shift = MAC && !exact ? Math.round(DESKTOP_THEME.macTextWeightShift * Math.min(1, SHIFT_SIZE / size)) : 0;
   return `${weight + shift} ${size}px ${DESKTOP_THEME.fontSans}`;
 }
 
+interface LineStyle {
+  size: number;
+  weight: number;
+  lineHeight: number;
+}
+
 /**
- * Text centred on `x`, with digits on equal advances like the DOM's
- * `font-variant-numeric: tabular-nums` (canvas has no such setting).
+ * Draws one line of text centred on `x`, where the DOM puts it in a line box
+ * of `lineHeight` starting at `top`: the font's ascent and descent centred in
+ * the box, as CSS does.
  */
-function fillTabular(ctx: CanvasRenderingContext2D, text: string, x: number, y: number): void {
-  const digit = Math.max(...'0123456789'.split('').map((d) => ctx.measureText(d).width));
-  const runs = text.match(/\d|\D+/g) ?? [];
-  const width = runs.reduce((sum, run) => sum + (/\d/.test(run) ? digit : ctx.measureText(run).width), 0);
-  const align = ctx.textAlign;
-  ctx.textAlign = 'left';
-  let left = x - width / 2;
-  for (const run of runs) {
-    if (/\d/.test(run)) {
-      ctx.fillText(run, left + (digit - ctx.measureText(run).width) / 2, y);
-      left += digit;
-    } else {
-      ctx.fillText(run, left, y);
-      left += ctx.measureText(run).width;
-    }
-  }
-  ctx.textAlign = align;
+function fillLine(ctx: CanvasRenderingContext2D, text: string, x: number, top: number, style: LineStyle): void {
+  ctx.font = font(style.weight, style.size, true);
+  const metrics = ctx.measureText(text);
+  const ascent = metrics.fontBoundingBoxAscent ?? style.size * 0.97;
+  const descent = metrics.fontBoundingBoxDescent ?? style.size * 0.24;
+  ctx.font = font(style.weight, style.size);
+  // The lighter macOS weight is narrower too: stretch it back to the DOM text's width.
+  const stretch = metrics.width / Math.max(ctx.measureText(text).width, 1);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.save();
+  ctx.translate(x, 0);
+  ctx.scale(stretch, 1);
+  ctx.fillText(text, 0, top + (style.lineHeight - (ascent + descent)) / 2 + ascent);
+  ctx.restore();
+}
+
+/** CSS's linear-gradient(angle, stops) over a box: the line runs through its centre, long enough to reach the corners. */
+function cssGradient(
+  ctx: CanvasRenderingContext2D,
+  box: Size,
+  angle: number,
+  stops: readonly (readonly [number, string])[],
+): CanvasGradient {
+  const a = (angle * Math.PI) / 180;
+  const half = (Math.abs(box.width * Math.sin(a)) + Math.abs(box.height * Math.cos(a))) / 2;
+  const dx = Math.sin(a) * half;
+  const dy = -Math.cos(a) * half;
+  const gradient = ctx.createLinearGradient(
+    box.width / 2 - dx,
+    box.height / 2 - dy,
+    box.width / 2 + dx,
+    box.height / 2 + dy,
+  );
+  stops.forEach(([offset, colour]) => gradient.addColorStop(offset, colour));
+  return gradient;
 }
 
 /**
@@ -89,10 +121,11 @@ export function previewLayout(viewport: Size, screen: ScreenRect): PreviewLayout
 }
 
 /**
- * Paints the desktop (wallpaper, top bar, dock) for the monitor in the 3D
- * scene. Everything is drawn in the DOM desktop's CSS pixels, relative to the
- * window it will fill, so when the camera arrives the texture lines up with
- * the real desktop pixel for pixel and the crossfade shows no jump.
+ * Paints the lock screen (LockScreen.module.css), the desktop's first frame
+ * after the camera flies into the monitor, for the monitor in the 3D scene.
+ * Everything is drawn in the DOM desktop's CSS pixels, relative to the window
+ * it will fill, so when the camera arrives the texture lines up with the real
+ * lock screen pixel for pixel and the crossfade shows no jump.
  */
 export function drawDesktopPreview(
   ctx: CanvasRenderingContext2D,
@@ -102,7 +135,6 @@ export function drawDesktopPreview(
   now: Date,
   layout: PreviewLayout,
 ): void {
-  const t = DESKTOP_THEME;
   const { viewport: vp, plane } = layout;
   // CSS pixels → texture pixels, with the window's top-left corner as the origin.
   const sx = width / plane.width;
@@ -111,110 +143,37 @@ export function drawDesktopPreview(
   const oy = (plane.height - vp.height) / 2;
   ctx.setTransform(sx, 0, 0, sy, ox * sx, oy * sy);
 
-  ctx.fillStyle = t.wallpaperA;
+  ctx.fillStyle = '#000';
   ctx.fillRect(-ox, -oy, plane.width, plane.height);
-  const { wallpaper } = images;
-  if (wallpaper) {
+  if (!customisation.wallpaper) {
+    // The stock background with the lock screen's veil over it.
+    ctx.fillStyle = cssGradient(ctx, vp, STOCK_WALLPAPER.angle, STOCK_WALLPAPER.stops);
+    ctx.fillRect(-ox, -oy, plane.width, plane.height);
+    ctx.fillStyle = `rgba(0, 0, 0, ${LOCK_SCREEN.dim})`;
+    ctx.fillRect(-ox, -oy, plane.width, plane.height);
+  } else if (images.lockWallpaper) {
     // DesktopShell.module.css: the wallpaper is --cover-w wide, centred.
+    const image = images.lockWallpaper;
     const w = Math.max(vp.width, (vp.height * 16) / 9) / MONITOR_FOCUS.fill;
-    const h = (wallpaper.naturalHeight / wallpaper.naturalWidth) * w;
-    ctx.drawImage(wallpaper, (vp.width - w) / 2, (vp.height - h) / 2, w, h);
+    const h = (image.naturalHeight / image.naturalWidth) * w;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(image, (vp.width - w) / 2, (vp.height - h) / 2, w, h);
   }
 
-  // Top bar (TopBar.module.css): 32px tall, 6px side padding, 13px bold text.
-  const mid = 16;
-  ctx.fillStyle = t.topbar;
-  ctx.fillRect(-ox, -oy, plane.width, oy + 32);
-  ctx.fillStyle = t.fg;
-  // Workspace indicator: a 30px pill and an 8px dot, inside a button padded 10px.
-  roundRect(ctx, 16, mid - 4, 30, 8, 4);
-  ctx.fill();
-  ctx.globalAlpha = 0.45;
-  roundRect(ctx, 51, mid - 4, 8, 8, 4);
-  ctx.fill();
-  ctx.globalAlpha = 1;
-  ctx.textBaseline = 'middle';
-  ctx.font = font(700, 13);
-  ctx.textAlign = 'left';
-  ctx.fillText('Places', 83, mid);
-  fillTabular(ctx, formatTopBarClock(now), vp.width / 2, mid);
+  ctx.fillStyle = LOCK_SCREEN.colour;
 
-  // Status icons (StatusMenu.module.css): 16px, 8px apart, the last one 18px from the right edge.
-  ctx.strokeStyle = t.fg;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  (['power', 'volume', 'network-wired'] as const).forEach((name, i) => {
-    ctx.save();
-    ctx.translate(vp.width - 18 - 16 - i * 24, mid - 8);
-    ctx.scale(16 / 24, 16 / 24);
-    ctx.lineWidth = 1.8;
-    ctx.stroke(new Path2D(ICON_PATHS[name]));
-    ctx.restore();
+  // The panel's status icons (LockScreen.module.css .panel): 16px, 8px apart, 18px from the right.
+  STATUS.forEach((name, i) => {
+    const step = STATUS_ROW.icon + STATUS_ROW.gap;
+    const x = vp.width - STATUS_ROW.right - STATUS_ROW.icon - (STATUS.length - 1 - i) * step;
+    paintSymbolic(ctx, name, x, (32 - STATUS_ROW.icon) / 2, STATUS_ROW.icon);
   });
 
-  // "View projects" (DesktopShell.module.css .shortcut): 20px into the
-  // workspace, 10px padding, the icon above a 13px label (line height 1.5), 6px apart.
-  const { iconSize } = DESKTOP_SHORTCUT;
-  ctx.font = font(400, 13, true);
-  const labelWidth = ctx.measureText(DESKTOP_SHORTCUT.label).width;
-  ctx.font = font(400, 13);
-  const column = Math.max(iconSize, labelWidth);
-  const left = 20 + 10;
-  const top = 32 + 20 + 10;
-  if (images.shortcut) ctx.drawImage(images.shortcut, left + (column - iconSize) / 2, top, iconSize, iconSize);
-  ctx.fillStyle = t.fg;
-  ctx.textAlign = 'center';
-  ctx.fillText(DESKTOP_SHORTCUT.label, left + column / 2, top + iconSize + 6 + (13 * 1.5) / 2);
-
-  // Dock (Dock.module.css): 56px icons in 64px buttons, 8px gaps, 10px
-  // padding, 1px border, 12px off the bottom; then a separator and "Show apps".
-  const icon = 56;
-  const cell = 64;
-  const gap = 8;
-  const pad = 11;
-  const sepW = 9;
-  const cells = APPS.length + 1;
-  const dockW = pad * 2 + cells * cell + sepW + cells * gap;
-  const dockH = cell + pad * 2;
-  const dockX = (vp.width - dockW) / 2;
-  const dockY = vp.height - dockH - 12;
-  roundRect(ctx, dockX, dockY, dockW, dockH, 24);
-  ctx.fillStyle = 'rgba(30,30,30,0.82)';
-  ctx.fill();
-  // Its 1px border, drawn inside the edge like CSS's.
-  roundRect(ctx, dockX + 0.5, dockY + 0.5, dockW - 1, dockH - 1, 23.5);
-  ctx.strokeStyle = 'rgba(255,255,255,0.07)';
-  ctx.lineWidth = 1;
-  ctx.stroke();
-
-  const inset = (cell - icon) / 2;
-  APPS.forEach((_, i) => {
-    const x = dockX + pad + i * (cell + gap) + inset;
-    const y = dockY + pad + inset;
-    const image = images.icons[i];
-    if (image) {
-      ctx.drawImage(image, x, y, icon, icon);
-    } else {
-      roundRect(ctx, x, y, icon, icon, 12);
-      ctx.fillStyle = t.surface2;
-      ctx.fill();
-    }
-  });
-
-  const sepX = dockX + pad + APPS.length * (cell + gap) + 4;
-  ctx.fillStyle = 'rgba(255,255,255,0.14)';
-  ctx.fillRect(sepX, dockY + dockH / 2 - 20, 1, 40);
-
-  const gridX = sepX + 5 + gap + cell / 2;
-  const gridY = dockY + dockH / 2;
-  ctx.fillStyle = t.fg;
-  for (let row = -1; row <= 1; row += 1) {
-    for (let col = -1; col <= 1; col += 1) {
-      ctx.beginPath();
-      ctx.arc(gridX + col * 15, gridY + row * 15, 4, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
+  // The clock (.stack): time and date, LOCK_SCREEN.gap apart, LOCK_SCREEN.lift above the middle.
+  const { time, date, gap, lift } = LOCK_SCREEN;
+  const top = vp.height / 2 - lift - (time.lineHeight + gap + date.lineHeight) / 2;
+  fillLine(ctx, formatTime(now), vp.width / 2, top, time);
+  fillLine(ctx, formatLockDate(now), vp.width / 2, top + time.lineHeight + gap, date);
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }

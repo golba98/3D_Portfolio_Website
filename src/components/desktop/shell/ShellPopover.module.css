@@ -1,0 +1,64 @@
+/* GNOME Shell's popup menus: no arrow since GNOME 42, a rounded card under the top bar. */
+.popover {
+  position: fixed;
+  z-index: 2500;
+  min-width: 200px;
+  padding: 6px;
+  border-radius: var(--radius-shell-menu);
+  background: var(--shell-popover);
+  box-shadow:
+    0 0 0 1px var(--shell-popover-border),
+    var(--shell-shadow);
+  color: var(--shell-fg);
+  font-size: var(--text-body);
+  font-weight: 400;
+  transform-origin: 50% 0;
+}
+
+/* .popup-menu-item: 9px 12px, 12px corners. */
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 36px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: var(--radius-shell-item);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.2;
+  text-align: start;
+  text-decoration: none;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.item:hover,
+.item:focus-visible {
+  background: var(--shell-button);
+}
+
+.item:active {
+  background: var(--shell-button-active);
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--desk-focus);
+  outline-offset: -2px;
+}
+
+.item svg {
+  flex: none;
+}
+
+.itemLabel {
+  flex: 1;
+  min-width: 0;
+}
+
+.separator {
+  height: 1px;
+  margin: 6px 12px;
+  background: var(--shell-button);
+}

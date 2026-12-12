@@ -192,7 +192,11 @@ for (const mobile of [false, true])
       'MyGUI',
       'HTTP Server',
     ]) {
-      await page.getByRole(mobile ? 'link' : 'button', { name: new RegExp('^' + title) }).click();
+      await (
+        mobile
+          ? page.getByRole('link', { name: new RegExp('^' + title) })
+          : page.getByRole('link', { name: `Explore ${title}`, exact: true })
+      ).click();
       await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: 'View source on GitHub' })).toHaveAttribute(
         'href',
@@ -217,15 +221,19 @@ for (const mobile of [false, true])
         await expect(page.getByText('248,687,488', { exact: true })).toBeVisible();
         await expect(page.getByText('Conversational SFT Validation Loss')).toHaveCount(0);
       }
-      if (mobile) await page.getByRole('button', { name: 'Projects', exact: true }).click();
+      await page.getByRole('button', { name: mobile ? 'Projects' : 'Back', exact: true }).click();
     }
-    await page.getByRole('button', { name: /All Repositories Public code/ }).click();
-    await expect(page.getByRole('status')).toContainText('snapshot verified');
+    await page
+      .getByRole('button', mobile ? { name: /All Repositories Public code/ } : { name: 'Repositories', exact: true })
+      .click();
+    await expect(page.getByRole('status').filter({ hasText: 'snapshot verified' })).toBeVisible();
     const list = page.getByRole('heading', { name: 'On GitHub', exact: true }).locator('..');
     await expect(list.locator('a[href^="https://github.com/golba98/"]')).toHaveCount(15);
     await page.screenshot({ path: `.private/projects-${mobile ? 'mobile' : 'desktop'}.png` });
     if (mobile) await page.getByRole('button', { name: 'Projects', exact: true }).click();
-    await page.getByRole('button', { name: /Earlier Projects Previous versions/ }).click();
+    await page
+      .getByRole('button', mobile ? { name: /Earlier Projects Previous versions/ } : { name: 'Earlier', exact: true })
+      .click();
     await expect(page.getByRole('link', { name: /Forest RPG v1/ })).toHaveAttribute(
       'href',
       'https://github.com/golba98/Game_Development',
